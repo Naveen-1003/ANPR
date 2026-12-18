@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { syncQueryParam } from '../../shared/url-state';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { AlertTriangle, ArrowRight, Car, Edit3, LucideAngularModule, Radio } from 'lucide-angular';
 import { StatCardComponent } from '../../components/stat-card/stat-card.component';
@@ -81,6 +82,7 @@ export class OverviewComponent implements AfterViewInit, OnDestroy {
   readonly recentExits = computed(() => this.summary()?.recentExits ?? []);
 
   constructor() {
+    syncQueryParam(this.selectedRange, 'range', ['Today', 'Last 7 days', 'Last 30 days'] as const, 'Today', { 'Last 7 days': '7d', 'Last 30 days': '30d' });
     effect(() => {
       if (!this.store.ready()) return;
       this.store.scanTick();

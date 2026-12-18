@@ -27,7 +27,7 @@ public class AuthController(AppDbContext db, ITokenService tokens, IActivityLogg
             return Unauthorized(new ProblemDetails { Status = 401, Title = "Invalid username or password. Please check your credentials." });
         }
         user.LastLoginAt = DateTime.UtcNow;
-        audit.Add("Sign-in", "Signed in", user.Username, user.DisplayName);
+        audit.Add("Sign-in", "Signed in", user.Username, user.Username);
         await db.SaveChangesAsync(ct);
         var (token, expires) = tokens.Create(user);
         return new LoginResponse(token, expires, user.ToDto());

@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { syncQueryParam } from '../../shared/url-state';
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { EMPTY, Observable, Subject, catchError, switchMap, tap } from 'rxjs';
 import {
@@ -221,6 +222,7 @@ export class AccessLogsComponent implements OnInit, OnDestroy {
   private calTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    syncQueryParam(this.viewMode, 'view', ['table', 'calendar'] as const, 'table');
     const guard = <T>(src: Observable<T>, loading: { set(v: boolean): void }, error: { set(v: string): void }) =>
       src.pipe(
         tap(() => { loading.set(false); error.set(''); }),

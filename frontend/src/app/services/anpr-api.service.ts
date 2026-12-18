@@ -135,6 +135,9 @@ export class AnprApiService {
   }
   getActivityLogUsers(): Observable<string[]> { return this.http.get<string[]>(this.u('/activity-log/users')); }
   getUsers(): Observable<AppUser[]> { return this.http.get<AppUser[]>(this.u('/users')); }
+  createUser(body: { username: string; displayName: string; password: string; role: 'Admin' | 'Security' }): Observable<AppUser> { return this.http.post<AppUser>(this.u('/users'), body); }
+  resetUserPassword(id: number, newPassword: string): Observable<void> { return this.http.post<void>(this.u(`/users/${id}/reset-password`), { newPassword }); }
+  deleteUser(id: number): Observable<void> { return this.http.delete<void>(this.u(`/users/${id}`)); }
 
   // ---- misc
   health(): Observable<{ status: string }> { return this.http.get<{ status: string }>('/health'); }

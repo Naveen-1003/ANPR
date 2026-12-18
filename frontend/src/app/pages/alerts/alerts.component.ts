@@ -4,6 +4,7 @@ import { Subject, debounceTime, of, switchMap, catchError } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { syncQueryParam } from '../../shared/url-state';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -127,6 +128,8 @@ export class AlertsComponent implements OnInit {
   readonly activeGates = this.store.activeGates;
 
   constructor() {
+    syncQueryParam(this.sectionTab, 'tab', ['unclear', 'manual'] as const, 'unclear');
+    syncQueryParam(this.unrStatus, 'status', ['Pending', 'Resolved', 'Dismissed'] as const, 'Pending', { Resolved: 'identified' });
     // (re)load the queue when the service is ready, a live push arrives, or a filter / page changes
     effect(() => {
       if (!this.store.ready()) return;

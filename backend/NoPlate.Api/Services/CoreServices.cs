@@ -37,7 +37,7 @@ public class ActivityLogger(AppDbContext db, IHttpContextAccessor http) : IActiv
         var ctx = http.HttpContext;
         db.ActivityLogs.Add(new ActivityLog
         {
-            Username = username ?? ctx?.User.Name() ?? "System",
+            Username = username ?? ctx?.User.Username() ?? "System", // login name (not the display name) so one person is one entry
             Type = type, Action = action, Item = item,
             IpAddress = ctx?.Connection.RemoteIpAddress?.ToString() ?? ""
         });

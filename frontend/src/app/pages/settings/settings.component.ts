@@ -2,20 +2,21 @@ import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { Download, LucideAngularModule, RotateCcw, Save } from 'lucide-angular';
-import { ActivityLogEntry } from '../../models';
+import { Download, LucideAngularModule, RotateCcw, Save, UserPlus } from 'lucide-angular';
+import { ActivityLogEntry, AppUser } from '../../models';
 import { AnprApiService } from '../../services/anpr-api.service';
 import { AuthService } from '../../services/auth.service';
-import { AppStore } from '../../services/app-store.service';
+import { AppStore, apiErrorMessage } from '../../services/app-store.service';
 import { formatIstDateTime } from '../../shared/ist';
-import { IstDateTimePipe } from '../../shared/ist.pipes';
+import { IstDateTimePipe, IstShortPipe } from '../../shared/ist.pipes';
+import { syncQueryParam } from '../../shared/url-state';
 
-type SettingsTab = 'system' | 'audit';
+type SettingsTab = 'system' | 'audit' | 'users';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, IstDateTimePipe],
+  imports: [CommonModule, FormsModule, LucideAngularModule, IstDateTimePipe, IstShortPipe],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
 })
@@ -47,13 +48,37 @@ export class SettingsComponent {
   readonly auditLoading = signal<boolean>(false);
   private auditSeq = 0;
 
-  readonly icons = { Save, RotateCcw, Download };
+  // Users (read-only list, Admin only)
+  readonly users = signal<AppUser[]>([]);
+  readonly usersLoading = signal<boolean>(false);
+
+  // Add user dialog
+  readonly showAddUser = signal<boolean>(false);
+  readonly creatingUser = signal<boolean>(false);
+  readonly newUserError = signal<string>('');
+  newUser = { displayName: '', username: '', role: 'Security' as 'Admin' | 'Security', password: '', confirm: '' };
+
+  // Change password / delete user dialogs
+  readonly pwTarget = signal<AppUser | null>(null);
+  readonly pwBusy = signal<boolean>(false);
+  readonly pwError = signal<string>('');
+  pw = { next: '', confirm: '' };
+  readonly deleteTarget = signal<AppUser | null>(null);
+  readonly deleteBusy = signal<boolean>(false);
+
+  readonly icons = { Save, RotateCcw, Download, UserPlus };
 
   get auditTotalPages(): number {
     return Math.max(1, Math.ceil(this.auditTotal() / this.auditPageSize));
   }
 
   constructor() {
+    syncQueryParam(this.activeTab, 'tab', ['system', 'audit', 'users'] as const, 'system');
+    // opened (or refreshed) straight on the Users tab: load the list; non-admins fall back to System Settings
+    effect(() => {
+      if (this.activeTab() !== 'users' || !this.store.ready()) return;
+      untracked(() => (this.auth.isAdmin() ? this.loadUsers() : this.activeTab.set('system')));
+    });
     // keep the draft in step with what the server holds (initial load, after save)
     effect(() => {
       const s = this.store.systemSettings();
@@ -107,6 +132,92 @@ export class SettingsComponent {
   setAuditType(v: string): void { this.auditTypeFilter.set(v); this.auditPage.set(1); }
   setAuditDate(v: string): void { this.auditDateFilter.set(v); this.auditPage.set(1); }
   goAuditPage(p: number): void { this.auditPage.set(Math.min(this.auditTotalPages, Math.max(1, p))); }
+
+  openUsers(): void {
+    this.activeTab.set('users'); // the effect in the constructor loads the list
+  }
+
+  loadUsers(): void {
+    if (!this.auth.isAdmin()) return;
+    this.usersLoading.set(true);
+    this.api.getUsers().subscribe({
+      next: (u) => { this.users.set(u); this.usersLoading.set(false); },
+      error: (err) => { this.usersLoading.set(false); this.store.showError(err); },
+    });
+  }
+
+  openAddUser(): void {
+    this.newUser = { displayName: '', username: '', role: 'Security', password: '', confirm: '' };
+    this.newUserError.set('');
+    this.showAddUser.set(true);
+  }
+
+  async submitNewUser(): Promise<void> {
+    if (this.creatingUser()) return;
+    const n = this.newUser;
+    const username = n.username.trim().toLowerCase();
+    const name = n.displayName.trim();
+    if (!name) return this.newUserError.set('Enter the person\'s full name.');
+    if (!/^[a-z0-9._-]{3,60}$/.test(username)) return this.newUserError.set('Username must be 3–60 characters: letters, numbers, dot, dash or underscore.');
+    if (n.password.length < 6) return this.newUserError.set('Password must be at least 6 characters.');
+    if (n.password !== n.confirm) return this.newUserError.set('The two passwords do not match.');
+    this.creatingUser.set(true);
+    try {
+      await firstValueFrom(this.api.createUser({ username, displayName: name, password: n.password, role: n.role }));
+      this.showAddUser.set(false);
+      this.store.showToast(`User "${username}" created`);
+      this.loadUsers();
+    } catch (err) {
+      this.newUserError.set(apiErrorMessage(err, 'Could not create the user.'));
+    } finally {
+      this.creatingUser.set(false);
+    }
+  }
+
+  isSelf(u: AppUser): boolean { return u.username === this.auth.currentUser()?.username; }
+
+  openChangePassword(u: AppUser): void {
+    this.pw = { next: '', confirm: '' };
+    this.pwError.set('');
+    this.pwTarget.set(u);
+  }
+
+  async submitChangePassword(): Promise<void> {
+    const u = this.pwTarget();
+    if (!u || this.pwBusy()) return;
+    if (this.pw.next.length < 6) return this.pwError.set('Password must be at least 6 characters.');
+    if (this.pw.next !== this.pw.confirm) return this.pwError.set('The two passwords do not match.');
+    this.pwBusy.set(true);
+    try {
+      await firstValueFrom(this.api.resetUserPassword(u.id, this.pw.next));
+      this.pwTarget.set(null);
+      this.store.showToast(`Password changed for "${u.username}"`);
+    } catch (err) {
+      this.pwError.set(apiErrorMessage(err, 'Could not change the password.'));
+    } finally {
+      this.pwBusy.set(false);
+    }
+  }
+
+  async confirmDeleteUser(): Promise<void> {
+    const u = this.deleteTarget();
+    if (!u || this.deleteBusy()) return;
+    this.deleteBusy.set(true);
+    try {
+      await firstValueFrom(this.api.deleteUser(u.id));
+      this.deleteTarget.set(null);
+      this.store.showToast(`User "${u.username}" deleted`);
+      this.loadUsers();
+    } catch (err) {
+      this.deleteTarget.set(null);
+      this.store.showError(err);
+    } finally {
+      this.deleteBusy.set(false);
+    }
+  }
+
+  countRole(role: string): number { return this.users().filter((u) => u.role === role).length; }
+  countActive(): number { return this.users().filter((u) => u.isActive).length; }
 
   restoreField(field: 'ocrConfidence' | 'repeatWindow'): void {
     if (!this.auth.isAdmin()) return;

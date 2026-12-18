@@ -56,4 +56,18 @@ public class UsersController(AppDbContext db, IActivityLogger audit) : Controlle
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
+
+    /// <summary>Delete a user. You cannot delete your own account or the last active Admin. Activity-log history is kept.</summary>
+    [HttpDelete("{id:long}")]
+    public async Task<IActionResult> Delete(long id, CancellationToken ct)
+    {
+        var u = await db.Users.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw ApiException.NotFound("User not found.");
+        if (u.Id == User.UserId()) throw ApiException.Conflict("You cannot delete your own account.");
+        if (u.Role == UserRole.Admin && u.IsActive && !await db.Users.AnyAsync(x => x.Id != id && x.Role == UserRole.Admin && x.IsActive, ct))
+            throw ApiException.Conflict("You cannot delete the last active Admin.");
+        db.Users.Remove(u);
+        audit.Add("User change", "Deleted user", u.Username);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
 }

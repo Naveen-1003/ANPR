@@ -3,7 +3,7 @@
     <div>
       <h1 class="settings-page__title">Settings &amp; Administration</h1>
       <p class="settings-page__subtitle">
-        Manage system recognition rules and view the activity log.
+        Manage system recognition rules, view the activity log and see who can sign in.
       </p>
     </div>
 
@@ -31,6 +31,16 @@
       >
         Activity Log ({{ auditTotal() }})
       </button>
+      @if (auth.isAdmin()) {
+        <button
+          type="button"
+          class="settings-nav__btn"
+          [class.settings-nav__btn--active]="activeTab() === 'users'"
+          (click)="openUsers()"
+        >
+          Users @if (users().length) {({{ users().length }})}
+        </button>
+      }
     </div>
 
     <!-- Right Content -->
@@ -98,7 +108,7 @@
             </div>
           </div>
         </div>
-      } @else {
+      } @else if (activeTab() === 'audit') {
         <div class="stitch-card settings-panel">
           <div class="settings-panel__head">
             <div>
@@ -199,6 +209,77 @@
             </div>
           }
         </div>
+      } @else {
+        <div class="stitch-card settings-panel">
+          <div class="settings-panel__head">
+            <div>
+              <h2>Users</h2>
+              <p>People who can sign in to this website. Passwords are never shown.</p>
+            </div>
+            <div class="settings-panel__actions">
+              <button type="button" class="stitch-btn stitch-btn--secondary" (click)="loadUsers()" [disabled]="usersLoading()">
+                Refresh
+              </button>
+              <button type="button" class="stitch-btn stitch-btn--primary" (click)="openAddUser()">
+                <lucide-icon [img]="icons.UserPlus" [size]="15"></lucide-icon>
+                <span>Add user</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="users-summary">
+            <div class="users-summary__item"><strong>{{ users().length }}</strong><span>Total users</span></div>
+            <div class="users-summary__item"><strong>{{ countRole('admin') }}</strong><span>Admins</span></div>
+            <div class="users-summary__item"><strong>{{ countRole('security') }}</strong><span>Security</span></div>
+            <div class="users-summary__item"><strong>{{ countActive() }}</strong><span>Active</span></div>
+          </div>
+
+          <div class="audit-table-wrap">
+            <table class="audit-table users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Last sign-in (IST)</th>
+                  <th class="users-actions-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of users(); track u.id) {
+                  <tr>
+                    <td><strong>{{ u.displayName }}</strong>@if (isSelf(u)) { <span class="users-you">You</span> }</td>
+                    <td class="font-mono">{{ u.username }}</td>
+                    <td>
+                      <span class="pill" [class.pill--entry]="u.role === 'admin'" [class.pill--exit]="u.role !== 'admin'">
+                        {{ u.role === 'admin' ? 'Admin' : 'Security' }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="pill" [class.pill--entry]="u.isActive" [class.pill--neutral]="!u.isActive">
+                        {{ u.isActive ? 'Active' : 'Disabled' }}
+                      </span>
+                    </td>
+                    <td class="tabular-nums">{{ u.lastLoginAt ? (u.lastLoginAt | istShort) : 'Never' }}</td>
+                    <td class="users-actions-col">
+                      <div class="users-actions">
+                        <button type="button" class="stitch-btn stitch-btn--secondary" (click)="openChangePassword(u)">Change password</button>
+                        <button type="button" class="stitch-btn stitch-btn--danger-outline" [disabled]="isSelf(u)"
+                          [title]="isSelf(u) ? 'You cannot delete your own account' : 'Delete this user'"
+                          (click)="deleteTarget.set(u)">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="audit-table__empty">{{ usersLoading() ? 'Loading users…' : 'No users found.' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       }
     </div>
   </div>
@@ -221,6 +302,119 @@
           </button>
           <button type="button" class="stitch-btn stitch-btn--primary" (click)="confirmSaveSettings()">
             Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Add user dialog (Admin only) -->
+@if (showAddUser()) {
+  <div class="modal-backdrop" (click)="showAddUser.set(false)">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Add user</h3>
+      </div>
+      <form class="modal-body adduser" (ngSubmit)="submitNewUser()" autocomplete="off">
+        <div>
+          <label for="nuName" class="audit-filter-label">Full name</label>
+          <input id="nuName" name="nuName" type="text" class="stitch-input" maxlength="100" required
+            [(ngModel)]="newUser.displayName" placeholder="e.g. Ravi Kumar" />
+        </div>
+        <div>
+          <label for="nuUser" class="audit-filter-label">Username (used to sign in)</label>
+          <input id="nuUser" name="nuUser" type="text" class="stitch-input" maxlength="60" required
+            autocapitalize="none" [(ngModel)]="newUser.username" placeholder="e.g. ravi.k" />
+        </div>
+        <div>
+          <span class="audit-filter-label">Role</span>
+          <div class="adduser__roles">
+            <label class="adduser__role" [class.adduser__role--on]="newUser.role === 'Security'">
+              <input type="radio" name="nuRole" value="Security" [(ngModel)]="newUser.role" />
+              <strong>Security</strong>
+            </label>
+            <label class="adduser__role" [class.adduser__role--on]="newUser.role === 'Admin'">
+              <input type="radio" name="nuRole" value="Admin" [(ngModel)]="newUser.role" />
+              <strong>Admin</strong>
+            </label>
+          </div>
+        </div>
+        <div class="adduser__pw">
+          <div>
+            <label for="nuPw" class="audit-filter-label">Password</label>
+            <input id="nuPw" name="nuPw" type="password" class="stitch-input" required minlength="6"
+              autocomplete="new-password" [(ngModel)]="newUser.password" placeholder="At least 6 characters" />
+          </div>
+          <div>
+            <label for="nuPw2" class="audit-filter-label">Confirm password</label>
+            <input id="nuPw2" name="nuPw2" type="password" class="stitch-input" required
+              autocomplete="new-password" [(ngModel)]="newUser.confirm" placeholder="Repeat password" />
+          </div>
+        </div>
+        @if (newUserError()) {
+          <p class="adduser__error" role="alert">{{ newUserError() }}</p>
+        }
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showAddUser.set(false)">Cancel</button>
+          <button type="submit" class="stitch-btn stitch-btn--primary" [disabled]="creatingUser()">
+            {{ creatingUser() ? 'Creating…' : 'Create user' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Change password dialog (Admin only) -->
+@if (pwTarget(); as t) {
+  <div class="modal-backdrop" (click)="pwTarget.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Change password</h3>
+      </div>
+      <form class="modal-body adduser" (ngSubmit)="submitChangePassword()" autocomplete="off">
+        <p class="confirm-text">New password for <strong>{{ t.displayName }}</strong> ({{ t.username }}).</p>
+        <div>
+          <label for="cpNew" class="audit-filter-label">New password</label>
+          <input id="cpNew" name="cpNew" type="password" class="stitch-input" required minlength="6"
+            autocomplete="new-password" [(ngModel)]="pw.next" placeholder="At least 6 characters" />
+        </div>
+        <div>
+          <label for="cpConfirm" class="audit-filter-label">Confirm password</label>
+          <input id="cpConfirm" name="cpConfirm" type="password" class="stitch-input" required
+            autocomplete="new-password" [(ngModel)]="pw.confirm" placeholder="Repeat password" />
+        </div>
+        @if (pwError()) {
+          <p class="adduser__error" role="alert">{{ pwError() }}</p>
+        }
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="pwTarget.set(null)">Cancel</button>
+          <button type="submit" class="stitch-btn stitch-btn--primary" [disabled]="pwBusy()">
+            {{ pwBusy() ? 'Saving…' : 'Change password' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete user confirmation (Admin only) -->
+@if (deleteTarget(); as d) {
+  <div class="modal-backdrop" (click)="deleteTarget.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Delete user</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">
+          Delete <strong>{{ d.displayName }}</strong> ({{ d.username }})? They will no longer be able to sign in.
+          Their past activity stays in the Activity Log.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="deleteTarget.set(null)">Cancel</button>
+          <button type="button" class="stitch-btn stitch-btn--danger" [disabled]="deleteBusy()" (click)="confirmDeleteUser()">
+            {{ deleteBusy() ? 'Deleting…' : 'Delete user' }}
           </button>
         </div>
       </div>

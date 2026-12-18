@@ -182,6 +182,16 @@ body {
     }
   }
 
+  &--danger {
+    background-color: var(--danger-600);
+    border-color: var(--danger-600);
+    color: #ffffff;
+
+    &:hover:not(:disabled) {
+      background-color: #b91c1c;
+    }
+  }
+
   &--danger-outline {
     background-color: var(--bg-surface);
     border-color: var(--danger-border);

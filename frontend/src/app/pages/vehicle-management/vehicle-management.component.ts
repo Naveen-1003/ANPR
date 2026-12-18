@@ -1,7 +1,8 @@
-﻿import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { syncQueryParam } from '../../shared/url-state';
 import {
   ArrowLeft,
   Car,
@@ -118,6 +119,7 @@ export class VehicleManagementComponent {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    syncQueryParam(this.viewMode, 'view', ['grid', 'list'] as const, 'grid');
     // load / reload: when ready, a filter or page changes, or the live "inside" counter ticks
     effect(() => {
       const ready = this.store.ready();

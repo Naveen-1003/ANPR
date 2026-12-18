@@ -15,6 +15,10 @@ public static class DbSeeder
 
         if (!await db.SystemSettings.AnyAsync()) db.SystemSettings.Add(new SystemSettings());
 
+        // One-off repair: older builds logged the display name ("Administrator") for some actions instead of the login name ("admin").
+        await db.Database.ExecuteSqlRawAsync(
+            "UPDATE activity_logs a SET username = u.username FROM users u WHERE a.username = u.display_name AND a.username <> u.username");
+
         if (!await db.Users.AnyAsync())
         {
             var adminPw = cfg["Seed:AdminPassword"];
