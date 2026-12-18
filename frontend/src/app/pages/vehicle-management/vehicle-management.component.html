@@ -1,0 +1,485 @@
+<section class="veh-page">
+  @if (auth.isSecurity() && store.serviceState() !== 'on') {
+    <div class="sec-svc-off-card">
+      <lucide-icon [img]="icons.Power" [size]="52" class="sec-svc-off-card__icon"></lucide-icon>
+      <div class="sec-svc-off-card__title">Service is off</div>
+      <a routerLink="/live-monitoring" class="sec-svc-off-card__btn">Go to Live Gate</a>
+    </div>
+  } @else if (auth.isSecurity()) {
+    <div class="sec-veh-head">
+      <h1 class="sec-page-title">Vehicles Inside</h1>
+      <span class="sec-inside-count" aria-label="Vehicles inside">
+        <lucide-icon [img]="icons.Car" [size]="24"></lucide-icon>
+        <span>{{ store.insideCount() }}</span>
+      </span>
+    </div>
+
+    <div class="sec-search-wrap">
+      <lucide-icon [img]="icons.Search" [size]="22" class="sec-search-wrap__icon"></lucide-icon>
+      <input
+        type="text"
+        autocomplete="off"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearchInput($event)"
+        placeholder="Vehicle number"
+        aria-label="Search vehicle number"
+        class="sec-search-wrap__input"
+      />
+    </div>
+
+    <div class="veh-grid">
+      @for (v of vehicles(); track v.id) {
+        <div
+          class="sec-veh-card"
+          [class.sec-veh-card--long]="v.isLongStay"
+          (click)="openVehicleDetail(v)"
+        >
+          <div class="sec-veh-card__art">
+            <app-vehicle-illustration
+              [vehicleStyle]="v.vehicleStyle"
+              [plateText]="v.vehicleNumber"
+            ></app-vehicle-illustration>
+          </div>
+          <div class="sec-veh-card__plate">
+            <app-plate-badge [plateNumber]="v.vehicleNumber" size="lg"></app-plate-badge>
+          </div>
+          <div class="sec-veh-card__meta">
+            <span class="sec-veh-card__time">
+              <lucide-icon [img]="icons.Clock" [size]="16"></lucide-icon>
+              <span>{{ v.enteredAt | istTime }}</span>
+            </span>
+            <span class="sec-veh-card__dur" [class.sec-veh-card__dur--long]="v.isLongStay">
+              {{ v.minutesInside | minutes }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="sec-veh-card__exit-btn"
+            (click)="exitConfirmVehicle.set(v); $event.stopPropagation()"
+          >
+            <lucide-icon [img]="icons.ArrowLeft" [size]="20"></lucide-icon>
+            <span>EXIT</span>
+          </button>
+        </div>
+      } @empty {
+        <div class="stitch-card veh-empty">
+          <div>{{ loading() ? 'Loading...' : (searchQuery() ? 'No vehicles match "' + searchQuery() + '".' : 'No vehicles inside.') }}</div>
+        </div>
+      }
+    </div>
+    <ng-container *ngTemplateOutlet="pagerTpl"></ng-container>
+  } @else {
+    <!-- Header -->
+    <div class="veh-page__header">
+    <div>
+      <h1 class="veh-page__title">Vehicles Inside</h1>
+      <p class="veh-page__subtitle">
+        Track parked campus vehicles and long-stay alerts.
+      </p>
+    </div>
+
+    <div class="veh-page__header-actions">
+      <button type="button" class="stitch-btn stitch-btn--primary" (click)="exportInsideCsv()">
+        <lucide-icon [img]="icons.Download" [size]="15"></lucide-icon>
+        <span>Export</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary Stat Cards -->
+  <div class="veh-stats">
+    <app-stat-card
+      label="Vehicles inside now"
+      [value]="summary().total"
+      subtitle="Active on campus"
+    ></app-stat-card>
+
+    <app-stat-card
+      label="Average time inside"
+      [value]="summary().averageMinutes | minutes"
+      subtitle="Calculated in IST"
+    ></app-stat-card>
+
+    <app-stat-card
+      label="Vehicles with Long stay"
+      [value]="summary().longStay"
+      [subtitle]="'Over ' + store.systemSettings().longStayHours + ' hours inside limit'"
+      valueHighlight="warning"
+    ></app-stat-card>
+  </div>
+
+  <!-- Filters + View Mode -->
+  <div class="stitch-card veh-filters">
+    <div class="veh-filters__search">
+      <label for="insideSearch" class="veh-filters__label">Search vehicle</label>
+      <div class="veh-filters__input-wrap">
+        <lucide-icon [img]="icons.Search" [size]="15" class="veh-filters__icon"></lucide-icon>
+        <input
+          id="insideSearch"
+          type="text"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="Search vehicle number (e.g. TN 09 KL 4012)"
+          class="stitch-input veh-filters__input"
+        />
+      </div>
+    </div>
+
+    <div class="veh-filters__select-wrap">
+      <label for="insideTimeFilter" class="veh-filters__label">Time inside</label>
+      <select
+        id="insideTimeFilter"
+        [ngModel]="timeFilter()"
+        (ngModelChange)="onTimeFilter($event)"
+        class="stitch-input"
+      >
+        <option value="All">All</option>
+        <option value="Under 1 hour">Under 1 hour</option>
+        <option value="1 to 10 hours">1 to 10 hours</option>
+        <option value="Over 10 hours">Over 10 hours</option>
+      </select>
+    </div>
+
+    <div class="veh-view-toggle">
+      <button
+        type="button"
+        class="veh-view-toggle__btn"
+        [class.veh-view-toggle__btn--active]="viewMode() === 'grid'"
+        (click)="setView('grid')"
+        title="Grid view"
+      >
+        <lucide-icon [img]="icons.LayoutGrid" [size]="16"></lucide-icon>
+      </button>
+      <button
+        type="button"
+        class="veh-view-toggle__btn"
+        [class.veh-view-toggle__btn--active]="viewMode() === 'list'"
+        (click)="setView('list')"
+        title="List view"
+      >
+        <lucide-icon [img]="icons.List" [size]="16"></lucide-icon>
+      </button>
+    </div>
+  </div>
+
+  <!-- Grid View -->
+  @if (viewMode() === 'grid') {
+    <div class="veh-grid">
+      @for (v of vehicles(); track v.id) {
+        <div
+          class="stitch-card veh-card"
+          [class.veh-card--long]="v.isLongStay"
+          (click)="openVehicleDetail(v)"
+        >
+          <div class="veh-card__stage">
+            <app-vehicle-illustration
+              [vehicleStyle]="v.vehicleStyle"
+              [plateText]="v.vehicleNumber"
+            ></app-vehicle-illustration>
+          </div>
+
+          <div class="veh-card__head">
+            <div class="veh-card__title-wrap">
+              <div class="veh-card__plate font-mono">{{ v.vehicleNumber }}</div>
+              <div class="veh-card__type">
+                {{ store.getVehicleTypeLabel(v.vehicleStyle) }} · {{ v.entryGate }}
+              </div>
+            </div>
+            <span class="pill" [class.pill--warning]="v.isLongStay" [class.pill--entry]="!v.isLongStay">
+              {{ v.isLongStay ? 'Long stay' : 'Inside' }}
+            </span>
+          </div>
+
+          <div class="veh-card__kv-list">
+            <div class="veh-card__kv">
+              <span>Entered time</span>
+              <strong>{{ v.enteredAt | istDateTime }}</strong>
+            </div>
+            <div class="veh-card__kv">
+              <span>Hours inside</span>
+              <strong [class.text-warning]="v.isLongStay">
+                {{ v.minutesInside | minutes }}
+              </strong>
+            </div>
+            <div class="veh-card__kv">
+              <span>Entry camera</span>
+              <span class="veh-card__cam">{{ v.entryCamera }}</span>
+            </div>
+          </div>
+
+          <div class="veh-card__actions" (click)="$event.stopPropagation()">
+            <button
+              type="button"
+              class="stitch-btn stitch-btn--secondary veh-card__btn-flex"
+              (click)="openVehicleDetail(v)"
+            >
+              View details
+            </button>
+            @if (auth.isAdmin()) {
+              <button
+                type="button"
+                class="stitch-btn stitch-btn--soft-blue"
+                (click)="exitConfirmVehicle.set(v)"
+              >
+                Record exit
+              </button>
+            } @else {
+              <span
+                class="pill pill--neutral"
+                title="Use Unclear Plates to record exits"
+              >
+                Read-only
+              </span>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="stitch-card veh-empty">
+          <div>No vehicles match the selected filters.</div>
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="resetInsideFilters()">
+            Reset filters
+          </button>
+        </div>
+      }
+    </div>
+  } @else {
+    <!-- List / Table View -->
+    <div class="stitch-card veh-table-wrap">
+      <div class="veh-table-scroll">
+        <table class="veh-table">
+          <thead>
+            <tr>
+              <th>Entry photo</th>
+              <th>Vehicle number</th>
+              <th>Entered at (IST)</th>
+              <th>Entry camera</th>
+              <th>Time inside</th>
+              <th>Status</th>
+              <th class="text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of vehicles(); track v.id) {
+              <tr (click)="openVehicleDetail(v)">
+                <td>
+                  <app-vehicle-illustration
+                    mode="camera"
+                    [vehicleStyle]="v.vehicleStyle"
+                    [plateText]="v.vehicleNumber"
+                    [small]="true"
+                  ></app-vehicle-illustration>
+                </td>
+                <td class="font-mono veh-table__plate">{{ v.vehicleNumber }}</td>
+                <td>{{ v.enteredAt | istDateTime }}</td>
+                <td>{{ v.entryCamera }}</td>
+                <td class="veh-table__dur">{{ v.minutesInside | minutes }}</td>
+                <td>
+                  <span class="pill" [class.pill--warning]="v.isLongStay" [class.pill--entry]="!v.isLongStay">
+                    {{ v.isLongStay ? 'Long stay' : 'Inside' }}
+                  </span>
+                </td>
+                <td class="text-right" (click)="$event.stopPropagation()">
+                  @if (auth.isAdmin()) {
+                    <button
+                      type="button"
+                      class="stitch-btn stitch-btn--soft-blue"
+                      (click)="exitConfirmVehicle.set(v)"
+                    >
+                      Record exit
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="stitch-btn stitch-btn--secondary"
+                      (click)="openVehicleDetail(v)"
+                    >
+                      View details
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="veh-table__empty">No vehicles match the selected filters.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    }
+    <ng-container *ngTemplateOutlet="pagerTpl"></ng-container>
+  }
+</section>
+
+<!-- Pagination (server-side pages) -->
+<ng-template #pagerTpl>
+  @if (totalPages() > 1) {
+    <div class="veh-pager" style="display:flex;align-items:center;justify-content:center;gap:1rem;margin:1.25rem 0">
+      <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">
+        {{ auth.isSecurity() ? 'Back' : 'Previous' }}
+      </button>
+      <span style="font-weight:600">Page {{ page() }} of {{ totalPages() }}</span>
+      <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">
+        Next
+      </button>
+    </div>
+  }
+</ng-template>
+
+<!-- Vehicle Detail Modal + Entry/Exit Mini Calendar -->
+@if (selectedVehicle(); as v) {
+  <div class="modal-backdrop" (click)="closeDetail()">
+    <div class="modal-panel modal-panel--lg" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Vehicle Inside — {{ v.vehicleNumber }}</h3>
+          <p>Entered at {{ v.enteredAt | istDateTime }} IST</p>
+        </div>
+        <button type="button" class="modal-close" (click)="closeDetail()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="detail-top">
+          <div class="detail-top__media">
+            <app-vehicle-illustration
+              mode="camera"
+              [vehicleStyle]="v.vehicleStyle"
+              [plateText]="v.vehicleNumber"
+            ></app-vehicle-illustration>
+            <app-plate-badge [plateNumber]="v.vehicleNumber" size="lg"></app-plate-badge>
+          </div>
+          <div class="detail-top__meta">
+            <div><span>Vehicle number:</span> <strong class="font-mono">{{ v.vehicleNumber }}</strong></div>
+            <div><span>Entered at:</span> <strong>{{ v.enteredAt | istDateTime }} IST</strong></div>
+            <div><span>Entry gate:</span> <strong>{{ v.entryGate }}</strong></div>
+            <div><span>Entry camera:</span> <strong>{{ v.entryCamera }}</strong></div>
+            <div><span>Time inside:</span> <strong>{{ v.minutesInside | minutes }}</strong></div>
+            <div><span>Manual entry:</span> <strong>{{ v.manualEntry ? 'Yes' : 'No' }}</strong></div>
+          </div>
+        </div>
+
+        <div class="mini-cal">
+          <div class="mini-cal__head">
+            <div>
+              <div class="mini-cal__title">Entry &amp; Exit Calendar — {{ v.vehicleNumber }}</div>
+              <div class="mini-cal__sub">{{ modalCalendarData().totalCount }} recorded movement(s) this month</div>
+            </div>
+            <div class="mini-cal__nav">
+              <button type="button" class="mini-cal__nav-btn" (click)="shiftModalMonth(-1)">◀</button>
+              <span class="mini-cal__month">{{ modalCalendarData().label }}</span>
+              <button type="button" class="mini-cal__nav-btn" (click)="shiftModalMonth(1)">▶</button>
+            </div>
+          </div>
+
+          <div class="mini-cal__dow">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+
+          <div class="mini-cal__grid">
+            @for (cell of modalCalendarData().cells; track $index) {
+              @if (cell.day === null) {
+                <div class="mini-cal__cell mini-cal__cell--blank"></div>
+              } @else {
+                <div
+                  class="mini-cal__cell"
+                  [class.mini-cal__cell--active]="cell.entries || cell.exits"
+                  [style.cursor]="cell.entries || cell.exits ? 'pointer' : null"
+                  (click)="selectDay(cell)"
+                >
+                  <span class="mini-cal__day">{{ cell.day }}</span>
+                  <div class="mini-cal__tags">
+                    @if (cell.entries) {
+                      <div class="mini-cal__tag mini-cal__tag--in">↑ {{ cell.entries }}</div>
+                    }
+                    @if (cell.exits) {
+                      <div class="mini-cal__tag mini-cal__tag--out">↓ {{ cell.exits }}</div>
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </div>
+
+        @if (selectedDay(); as day) {
+          <div class="mini-cal__sub" style="margin:0.75rem 0">
+            <strong>{{ day | istDate }}</strong>:
+            @for (e of dayEvents(); track $index) {
+              <span class="mini-cal__tag" [class.mini-cal__tag--in]="e.type === 'Entry'" [class.mini-cal__tag--out]="e.type === 'Exit'" style="display:inline-block;margin:0 0.35rem 0.25rem 0">
+                {{ e.type === 'Entry' ? '↑' : '↓' }} {{ e.time | istTime }}
+              </span>
+            } @empty {
+              Loading...
+            }
+          </div>
+        }
+
+        <div class="detail-footer">
+          @if (auth.isAdmin()) {
+            <button type="button" class="stitch-btn stitch-btn--danger-outline" (click)="deleteConfirmVehicle.set(v)">
+              Delete record
+            </button>
+            <button type="button" class="stitch-btn stitch-btn--primary" (click)="exitConfirmVehicle.set(v)">
+              Record exit
+            </button>
+          } @else {
+            <span class="pill pill--neutral">Read-only — Admin access required to edit/delete existing records</span>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Record Exit Confirmation Modal (Admin & Security) -->
+@if (exitConfirmVehicle(); as v) {
+  <div class="modal-backdrop" (click)="exitConfirmVehicle.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ auth.isSecurity() ? 'Exit?' : 'Record exit by hand' }}</h3>
+      </div>
+      <div class="modal-body">
+        @if (auth.isSecurity()) {
+          <p class="confirm-text confirm-text--security font-mono">{{ v.vehicleNumber }}</p>
+        } @else {
+          <p class="confirm-text">
+            Confirm recording an exit at Main Gate for vehicle number
+            <strong class="font-mono">{{ v.vehicleNumber }}</strong>?
+          </p>
+        }
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="exitConfirmVehicle.set(null)">
+            Cancel
+          </button>
+          <button type="button" class="stitch-btn stitch-btn--primary" [disabled]="busy()" (click)="confirmExit()">
+            {{ auth.isSecurity() ? 'Yes, exit' : 'Yes, record exit' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Delete Vehicle Inside Confirmation Modal (Admin Only) -->
+@if (deleteConfirmVehicle(); as v) {
+  <div class="modal-backdrop" (click)="deleteConfirmVehicle.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Delete parked record?</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">
+          Remove <strong class="font-mono">{{ v.vehicleNumber }}</strong> from Vehicles Inside?
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="deleteConfirmVehicle.set(null)">
+            Cancel
+          </button>
+          <button type="button" class="stitch-btn stitch-btn--danger-outline" [disabled]="busy()" (click)="confirmDeleteVehicle()">
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

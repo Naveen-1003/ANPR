@@ -1,0 +1,39 @@
+<div class="stat-card stitch-card">
+  <div class="stat-card__top">
+    <span class="stat-card__label">{{ label }}</span>
+    @if (badgeText) {
+      <span
+        class="pill"
+        [class.pill--entry]="tone === 'entry'"
+        [class.pill--exit]="tone === 'exit'"
+        [class.pill--warning]="tone === 'warning'"
+        [class.pill--neutral]="tone === 'neutral'"
+      >
+        @if (tone === 'neutral') {
+          <span class="stat-card__dot"></span>
+        }
+        {{ badgeText }}
+      </span>
+    }
+  </div>
+
+  <div
+    class="stat-card__value"
+    [class.stat-card__value--warning]="valueHighlight === 'warning'"
+    [class.stat-card__value--success]="valueHighlight === 'success'"
+    [class.stat-card__value--danger]="valueHighlight === 'danger'"
+    [class.stat-card__value--brand]="valueHighlight === 'brand'"
+  >
+    {{ value }}
+  </div>
+
+  @if (subtitle) {
+    <div
+      class="stat-card__sub"
+      [class.stat-card__sub--warning]="subtitleHighlight === 'warning'"
+      [class.stat-card__sub--success]="subtitleHighlight === 'success'"
+    >
+      {{ subtitle }}
+    </div>
+  }
+</div>

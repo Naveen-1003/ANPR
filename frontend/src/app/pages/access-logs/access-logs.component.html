@@ -1,0 +1,709 @@
+<section class="logs-page">
+  @if (auth.isSecurity() && store.serviceState() !== 'on') {
+    <div class="sec-svc-off-card">
+      <lucide-icon [img]="icons.Power" [size]="52" class="sec-svc-off-card__icon"></lucide-icon>
+      <div class="sec-svc-off-card__title">Service is off</div>
+      <a routerLink="/live-monitoring" class="sec-svc-off-card__btn">Go to Live Gate</a>
+    </div>
+  } @else if (auth.isSecurity()) {
+    <h1 class="sec-page-title">History</h1>
+
+    <div class="sec-search-wrap">
+      <lucide-icon [img]="icons.Search" [size]="22" class="sec-search-wrap__icon"></lucide-icon>
+      <input
+        type="text"
+        autocomplete="off"
+        [ngModel]="vehicleInput()"
+        (ngModelChange)="onSearchInput($event)"
+        placeholder="Vehicle number"
+        aria-label="Search vehicle number"
+        class="sec-search-wrap__input"
+      />
+    </div>
+
+    <div class="stitch-card logs-table-card">
+      <div class="logs-table-card__scroll">
+        <table class="logs-table sec-history-table">
+          <thead>
+            <tr>
+              <th>
+                <lucide-icon [img]="icons.Car" [size]="22"></lucide-icon>
+              </th>
+              <th class="sec-history-table__in-head">
+                <lucide-icon [img]="icons.ArrowUpRight" [size]="20"></lucide-icon>
+              </th>
+              <th class="sec-history-table__out-head">
+                <lucide-icon [img]="icons.ArrowDownLeft" [size]="20"></lucide-icon>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of records(); track r.recordId) {
+              <tr (click)="selectedRecord.set(r)">
+                <td>
+                  <app-plate-badge [plateNumber]="r.vehicleNumber" size="sm"></app-plate-badge>
+                </td>
+                <td class="tabular-nums sec-history-table__time">{{ r.enteredAt | istDateTime }}</td>
+                <td class="tabular-nums">
+                  @if (!r.leftAt) {
+                    <span class="pill pill--entry">Inside</span>
+                  } @else {
+                    <span class="sec-history-table__time">{{ r.leftAt | istDateTime }}</span>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="logs-table__empty">
+                  @if (loadError()) { {{ loadError() }} }
+                  @else if (loading()) { Loading... }
+                  @else { No matching vehicle records found. }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ng-container *ngTemplateOutlet="pager"></ng-container>
+    </div>
+  } @else {
+    <!-- Header + Toolbar -->
+    <div class="logs-page__header">
+    <div>
+      <h1 class="logs-page__title">Entry / Exit History</h1>
+      <p class="logs-page__subtitle">
+        Complete institutional log of vehicle entries and exits in IST.
+      </p>
+    </div>
+
+    <div class="logs-page__actions">
+      <div class="logs-view-switch">
+        <button
+          type="button"
+          class="logs-view-switch__btn"
+          [class.logs-view-switch__btn--active]="viewMode() === 'table'"
+          (click)="viewMode.set('table')"
+        >
+          <lucide-icon [img]="icons.Table2" [size]="14"></lucide-icon>
+          <span>Table</span>
+        </button>
+        <button
+          type="button"
+          class="logs-view-switch__btn"
+          [class.logs-view-switch__btn--active]="viewMode() === 'calendar'"
+          (click)="viewMode.set('calendar')"
+        >
+          <lucide-icon [img]="icons.Calendar" [size]="14"></lucide-icon>
+          <span>Calendar</span>
+        </button>
+      </div>
+
+      <button type="button" class="stitch-btn stitch-btn--secondary" (click)="toggleVisualise()">
+        <lucide-icon [img]="icons.BarChart3" [size]="15"></lucide-icon>
+        <span>Visualise</span>
+      </button>
+
+      @if (auth.isAdmin()) {
+        <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showImportModal.set(true)">
+          <lucide-icon [img]="icons.Upload" [size]="15"></lucide-icon>
+          <span>Import CSV</span>
+        </button>
+      }
+
+      <button type="button" class="stitch-btn stitch-btn--primary" (click)="showExportModal.set(true)">
+        <lucide-icon [img]="icons.Download" [size]="15"></lucide-icon>
+        <span>Export</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Filters Card -->
+  <div class="stitch-card logs-filters">
+    <div class="logs-presets">
+      <span class="logs-presets__label">Quick range:</span>
+      <button
+        type="button"
+        class="logs-presets__btn"
+        [class.logs-presets__btn--active]="datePreset() === 'all'"
+        (click)="setPreset('all')"
+      >
+        All Dates
+      </button>
+      <button
+        type="button"
+        class="logs-presets__btn"
+        [class.logs-presets__btn--active]="datePreset() === 'today'"
+        (click)="setPreset('today')"
+      >
+        {{ presetLabels().today }}
+      </button>
+      <button
+        type="button"
+        class="logs-presets__btn"
+        [class.logs-presets__btn--active]="datePreset() === 'month'"
+        (click)="setPreset('month')"
+      >
+        {{ presetLabels().month }}
+      </button>
+      <button
+        type="button"
+        class="logs-presets__btn"
+        [class.logs-presets__btn--active]="datePreset() === 'lastMonth'"
+        (click)="setPreset('lastMonth')"
+      >
+        {{ presetLabels().lastMonth }}
+      </button>
+    </div>
+
+    <div class="logs-filter-grid">
+      <div>
+        <label for="histVehInput" class="logs-filter-label">Vehicle number</label>
+        <input
+          id="histVehInput"
+          type="text"
+          [ngModel]="vehicleInput()"
+          (ngModelChange)="onSearchInput($event)"
+          placeholder="e.g. TN 09 AB 5678"
+          class="stitch-input"
+        />
+      </div>
+
+      <div>
+        <label for="histTypeSelect" class="logs-filter-label">Vehicle type</label>
+        <select
+          id="histTypeSelect"
+          [ngModel]="typeFilter()"
+          (ngModelChange)="typeFilter.set($event); page.set(1)"
+          class="stitch-input"
+        >
+          <option value="All">All types</option>
+          <option value="car">Car</option>
+          <option value="bike">Bike</option>
+          <option value="auto">Auto</option>
+          <option value="van">Van</option>
+          <option value="bus">Bus</option>
+          <option value="lorry">Lorry</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="histMovSelect" class="logs-filter-label">Movement</label>
+        <select
+          id="histMovSelect"
+          [ngModel]="movementFilter()"
+          (ngModelChange)="movementFilter.set($event); page.set(1)"
+          class="stitch-input"
+        >
+          <option value="All">All</option>
+          <option value="Entry">Entry</option>
+          <option value="Exit">Exit</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="histStatusSelect" class="logs-filter-label">Status</label>
+        <select
+          id="histStatusSelect"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event); page.set(1)"
+          class="stitch-input"
+        >
+          <option value="All">All</option>
+          <option value="Completed">Completed</option>
+          <option value="Still inside">Still inside</option>
+          <option value="Needs review">Needs review</option>
+          <option value="Manual entry">Manual entry</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="histGateSelect" class="logs-filter-label">Gate</label>
+        <select
+          id="histGateSelect"
+          [ngModel]="gateFilter()"
+          (ngModelChange)="gateFilter.set($event); page.set(1)"
+          class="stitch-input"
+        >
+          <option value="All">All gates</option>
+          @for (g of store.gates(); track g.id) {
+            <option [value]="g.id">{{ g.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="logs-filter-foot">
+      <span><strong>{{ total() }} records.</strong></span>
+      <button type="button" class="logs-reset-btn" (click)="resetFilters()">Reset filters</button>
+    </div>
+  </div>
+
+  <!-- Collapsible Visualise Analytics Panel -->
+  @if (showVisualise()) {
+    <div class="stitch-card vis-panel">
+      <div class="vis-panel__head">
+        <div>
+          <h2>Campus Traffic Analytics</h2>
+          <p>College gate insights computed live from your filtered records.</p>
+        </div>
+        <button type="button" class="vis-panel__hide" (click)="toggleVisualise()">Hide Visualise</button>
+      </div>
+
+      @if (analytics(); as a) {
+      <div class="vis-kpis">
+        <div class="vis-kpi">
+          <div class="vis-kpi__label">Total visits</div>
+          <div class="vis-kpi__val">{{ a.total }}</div>
+          <div class="vis-kpi__sub">{{ a.uniqueVehicles }} unique vehicle(s)</div>
+        </div>
+        <div class="vis-kpi">
+          <div class="vis-kpi__label">Avg campus stay</div>
+          <div class="vis-kpi__val">{{ (a.averageMinutes | minutes) }}</div>
+          <div class="vis-kpi__sub">Per vehicle visit</div>
+        </div>
+        <div class="vis-kpi">
+          <div class="vis-kpi__label">Peak entry hour</div>
+          <div class="vis-kpi__val vis-kpi__val--brand">{{ peakHourLabel() }}</div>
+          <div class="vis-kpi__sub">{{ a.peakHourCount > 0 ? a.peakHourCount + ' vehicle arrival(s)' : 'No arrivals' }}</div>
+        </div>
+        <div class="vis-kpi">
+          <div class="vis-kpi__label">Still inside / Overstay</div>
+          <div class="vis-kpi__val vis-kpi__val--success">{{ a.stillInside }}</div>
+          <div class="vis-kpi__sub vis-kpi__sub--warn">{{ a.overstayCount }} over 10 hours</div>
+        </div>
+      </div>
+
+      <div class="vis-charts">
+        <div class="vis-box">
+          <div class="vis-box__head">
+            <h3>Peak Campus Hours</h3>
+            <div class="vis-box__legend">
+              <span class="vis-box__entry">■ Entries by hour (IST)</span>
+            </div>
+          </div>
+          <div class="vis-box__canvas-wrap">
+            <canvas #peakHoursCanvas></canvas>
+          </div>
+        </div>
+
+        <div class="vis-box">
+          <h3>Stay Duration (Visitor vs Full-Day)</h3>
+          <div class="vis-bars">
+            @for (b of durBands(); track b.key) {
+              <div class="vis-bar-row">
+                <div class="vis-bar-row__top">
+                  <span>{{ b.label }}</span>
+                  <strong>{{ b.count }} ({{ b.percent }}%)</strong>
+                </div>
+                <div class="vis-bar-track">
+                  <div class="vis-bar-fill" [style.width.%]="b.percent" [style.backgroundColor]="b.color"></div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="vis-box">
+          <h3>Frequent Vehicles &amp; Entry Mode</h3>
+          <div class="vis-freq">
+            <div class="vis-bar-row__top">
+              <span>Camera (Auto) vs Manual</span>
+              <strong>{{ a.autoPercent }}% Auto · {{ 100 - a.autoPercent }}% Manual</strong>
+            </div>
+            <div class="vis-bar-track vis-bar-track--amber">
+              <div class="vis-bar-fill" [style.width.%]="a.autoPercent" style="background-color: #10B981;"></div>
+            </div>
+
+            <div class="vis-freq__heading">Top Frequent Vehicles</div>
+            @for (item of a.topPlates; track item.name) {
+              <div class="vis-freq__item">
+                <span class="font-mono">{{ item.name }}</span>
+                <span class="pill pill--exit">{{ item.count }} visit{{ item.count === 1 ? '' : 's' }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      }
+      @else if (analyticsLoading()) { <p class="logs-table__empty">Loading analytics...</p> }
+      @else if (analyticsError()) { <p class="logs-table__empty">{{ analyticsError() }}</p> }
+    </div>
+  }
+
+  <!-- TABLE VIEW -->
+  @if (viewMode() === 'table') {
+    <div class="stitch-card logs-table-card">
+      <div class="logs-table-card__scroll">
+        <table class="logs-table">
+          <thead>
+            <tr>
+              <th (click)="sortBy('vehicleNumber')">Vehicle number ↕</th>
+              <th (click)="sortBy('enteredAt')">Entered at (IST) ↕</th>
+              <th (click)="sortBy('leftAt')">Left at (IST) ↕</th>
+              <th (click)="sortBy('entryGate')">Entry gate ↕</th>
+              <th (click)="sortBy('exitGate')">Exit gate ↕</th>
+              <th (click)="sortBy('totalTimeMinutes')">Total time ↕</th>
+              <th (click)="sortBy('status')">Status ↕</th>
+              @if (auth.isAdmin()) {
+                <th class="text-right">Actions</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of records(); track r.recordId) {
+              <tr (click)="selectedRecord.set(r)">
+                <td class="font-mono logs-table__plate">{{ r.vehicleNumber }}</td>
+                <td class="tabular-nums">{{ r.enteredAt | istDateTime }}</td>
+                <td class="tabular-nums">{{ r.leftAt ? (r.leftAt | istDateTime) : 'Still inside' }}</td>
+                <td>{{ r.entryGate }}</td>
+                <td>{{ r.exitGate || '—' }}</td>
+                <td class="logs-table__dur">{{ r.leftAt ? (r.totalTimeMinutes | minutes) : '—' }}</td>
+                <td>
+                  <span
+                    class="pill"
+                    [class.pill--entry]="r.status === 'Still inside'"
+                    [class.pill--exit]="r.status === 'Completed'"
+                    [class.pill--warning]="r.status === 'Needs review'"
+                    [class.pill--neutral]="r.status === 'Manual entry'"
+                  >
+                    {{ r.status }}
+                  </span>
+                </td>
+                @if (auth.isAdmin()) {
+                  <td class="logs-table__actions" (click)="$event.stopPropagation()">
+                    <button type="button" class="stitch-btn stitch-btn--secondary" (click)="openEditRecord(r)">
+                      Edit
+                    </button>
+                    <button type="button" class="stitch-btn stitch-btn--danger-outline" (click)="deleteConfirmRecord.set(r)">
+                      Delete
+                    </button>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="auth.isAdmin() ? 8 : 7" class="logs-table__empty">
+                  @if (loadError()) { {{ loadError() }} }
+                  @else if (loading()) { Loading... }
+                  @else { No records match these filters. Try resetting filters or selecting All Dates. }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ng-container *ngTemplateOutlet="pager"></ng-container>
+    </div>
+  } @else {
+    <!-- CALENDAR VIEW -->
+    <div class="cal-view">
+      <div class="stitch-card cal-toolbar">
+        <div class="cal-toolbar__nav">
+          <button type="button" class="cal-toolbar__btn" (click)="shiftCalMonth(-1)">◀</button>
+          <div class="cal-toolbar__month">{{ calendarGrid().label }}</div>
+          <button type="button" class="cal-toolbar__btn" (click)="shiftCalMonth(1)">▶</button>
+        </div>
+
+        <div class="cal-toolbar__right">
+          <input
+            type="text"
+            autocomplete="off"
+            [ngModel]="calInput()"
+            (ngModelChange)="onCalSearchInput($event)"
+            placeholder="Filter by vehicle number"
+            class="stitch-input cal-toolbar__select"
+          />
+          <div class="cal-legend">
+            <span><i class="cal-legend__dot cal-legend__dot--in"></i> Entry</span>
+            <span><i class="cal-legend__dot cal-legend__dot--out"></i> Exit</span>
+          </div>
+        </div>
+      </div>
+
+      @if (calError()) {
+        <div class="stitch-card cal-grid-card"><p class="logs-table__empty">{{ calError() }}</p></div>
+      }
+      <div class="stitch-card cal-grid-card" [style.opacity]="calLoading() ? 0.6 : 1">
+        <div class="cal-dow">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div class="cal-grid">
+          @for (cell of calendarGrid().cells; track $index) {
+            @if (cell.day === null) {
+              <div class="cal-cell cal-cell--blank"></div>
+            } @else {
+              <div
+                class="cal-cell"
+                [class.cal-cell--selected]="selectedDayKey() === cell.key"
+                (click)="selectDay(cell.key)"
+              >
+                <div class="cal-cell__day" [class.cal-cell__day--active]="cell.entries + cell.exits > 0">
+                  {{ cell.day }}
+                </div>
+                <div class="cal-cell__badges">
+                  @if (cell.entries > 0) {
+                    <div class="cal-tag cal-tag--in">↑ {{ cell.entries }} {{ cell.entries === 1 ? 'Entry' : 'Entries' }}</div>
+                  }
+                  @if (cell.exits > 0) {
+                    <div class="cal-tag cal-tag--out">↓ {{ cell.exits }} {{ cell.exits === 1 ? 'Exit' : 'Exits' }}</div>
+                  }
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      @if (selectedDayKey()) {
+        <div class="stitch-card cal-day-detail">
+          <div class="cal-day-detail__head">
+            <div>
+              <h3>Movements on {{ selectedDayKey() }}</h3>
+              <p>{{ dayLoading() ? 'Loading...' : (dayData()?.events?.length ?? 0) + ' movement(s) found' }}</p>
+            </div>
+            <button type="button" class="stitch-btn stitch-btn--soft-blue" [disabled]="busy()" (click)="exportSelectedDay()">
+              Export Day CSV
+            </button>
+          </div>
+          <div class="cal-day-detail__list">
+            @for (ev of dayData()?.events ?? []; track $index) {
+              <div class="cal-day-detail__row">
+                <div class="cal-day-detail__left">
+                  <strong class="font-mono">{{ ev.vehicleNumber }}</strong>
+                  <span class="pill" [class.pill--entry]="ev.type === 'Entry'" [class.pill--exit]="ev.type === 'Exit'">
+                    {{ ev.type }}
+                  </span>
+                </div>
+                <div class="cal-day-detail__times">
+                  {{ ev.type }} at <strong [class.text-in]="ev.type === 'Entry'" [class.text-out]="ev.type === 'Exit'">{{ ev.time | istTime }}</strong>
+                </div>
+              </div>
+            } @empty {
+              @if (!dayLoading()) {
+                <div class="cal-day-detail__empty">No entries or exits recorded on this date.</div>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+    }
+  }
+</section>
+
+
+<!-- Pagination -->
+<ng-template #pager>
+  <div class="logs-table-card__foot">
+    <span>
+      {{ total() }} record(s)
+      @if (!auth.isSecurity()) { · Click any row for full entry and exit photos. }
+    </span>
+    <span class="logs-pager">
+      <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">
+        <lucide-icon [img]="icons.ChevronLeft" [size]="14"></lucide-icon> Prev
+      </button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">
+        Next <lucide-icon [img]="icons.ChevronRight" [size]="14"></lucide-icon>
+      </button>
+    </span>
+  </div>
+</ng-template>
+
+<!-- Record Detail Modal -->
+@if (selectedRecord(); as r) {
+  <div class="modal-backdrop" (click)="selectedRecord.set(null)">
+    <div class="modal-panel modal-panel--lg" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Movement Record — {{ r.vehicleNumber }}</h3>
+          <p>{{ r.recordId }} • Indian Standard Time (IST)</p>
+        </div>
+        <button type="button" class="modal-close" (click)="selectedRecord.set(null)">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="captures-grid">
+          <div class="capture-box">
+            <div class="capture-box__label capture-box__label--in">Entry Capture</div>
+            @if (r.entryImageUrl) {
+              <img class="capture-box__photo" [secureSrc]="r.entryImageUrl" alt="Entry photo" />
+            } @else {
+              <app-vehicle-illustration
+                mode="camera"
+                [vehicleStyle]="r.vehicleStyle || 'car'"
+                [plateText]="r.vehicleNumber"
+              ></app-vehicle-illustration>
+            }
+            <app-plate-badge [plateNumber]="r.vehicleNumber" size="lg"></app-plate-badge>
+            <div class="capture-box__meta">Entered at: <strong>{{ r.enteredAt | istDateTime }} IST</strong></div>
+            <div class="capture-box__meta">Entry gate: <strong>{{ r.entryGate }}</strong></div>
+            <div class="capture-box__meta">Entry camera: <strong>{{ r.entryCamera }}</strong></div>
+          </div>
+
+          <div class="capture-box">
+            <div class="capture-box__label capture-box__label--out">Exit Capture</div>
+            @if (!r.leftAt) {
+              <div class="capture-box__inside-placeholder">Vehicle is still inside</div>
+            } @else {
+              @if (r.exitImageUrl) {
+                <img class="capture-box__photo" [secureSrc]="r.exitImageUrl" alt="Exit photo" />
+              } @else {
+                <app-vehicle-illustration
+                  mode="camera"
+                  [vehicleStyle]="r.vehicleStyle || 'car'"
+                  [plateText]="r.vehicleNumber"
+                ></app-vehicle-illustration>
+              }
+              <app-plate-badge [plateNumber]="r.vehicleNumber" size="lg"></app-plate-badge>
+            }
+            <div class="capture-box__meta">Left at: <strong>{{ r.leftAt ? (r.leftAt | istDateTime) : 'Still inside' }}</strong></div>
+            <div class="capture-box__meta">Exit gate: <strong>{{ r.exitGate }}</strong></div>
+            <div class="capture-box__meta">Exit camera: <strong>{{ r.exitCamera }}</strong></div>
+          </div>
+        </div>
+
+        <div class="record-meta-box">
+          <div><span>Total time:</span> <strong>{{ r.leftAt ? (r.totalTimeMinutes | minutes) : '—' }}</strong></div>
+          <div><span>Status:</span> <strong>{{ r.status }}</strong></div>
+          <div><span>Manual entry:</span> <strong>{{ r.manualEntry ? 'Yes' : 'No' }}</strong> (Added by: {{ r.addedBy }})</div>
+          <div><span>Notes:</span> {{ r.notes }}</div>
+        </div>
+
+        <div class="record-modal-foot">
+          @if (auth.isAdmin()) {
+            <button type="button" class="stitch-btn stitch-btn--secondary" (click)="openEditRecord(r)">
+              Edit record
+            </button>
+            <button type="button" class="stitch-btn stitch-btn--danger-outline" (click)="deleteConfirmRecord.set(r)">
+              Delete record
+            </button>
+          } @else {
+            <span class="pill pill--neutral">Read-only — Admin access required to edit or delete</span>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Edit Scan Log Modal (Admin Only) -->
+@if (editingRecord(); as r) {
+  <div class="modal-backdrop" (click)="editingRecord.set(null)">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Edit Record — {{ r.recordId }}</h3>
+          <p>{{ r.enteredAt | istDateTime }} IST</p>
+        </div>
+        <button type="button" class="modal-close" (click)="editingRecord.set(null)">✕</button>
+      </div>
+      <form (ngSubmit)="saveEditedRecord()" class="modal-body">
+        <div>
+          <label class="logs-filter-label">Vehicle number</label>
+          <input type="text" required [(ngModel)]="editPlate" name="editPlate" class="stitch-input font-mono" />
+        </div>
+        <div>
+          <label class="logs-filter-label">Status</label>
+          <select [(ngModel)]="editStatus" name="editStatus" class="stitch-input">
+            <option value="Completed">Completed</option>
+            <option value="Still inside">Still inside</option>
+            <option value="Needs review">Needs review</option>
+            <option value="Manual entry">Manual entry</option>
+          </select>
+        </div>
+        <div>
+          <label class="logs-filter-label">Notes</label>
+          <input type="text" [(ngModel)]="editNotes" name="editNotes" class="stitch-input" />
+        </div>
+        <div class="record-modal-foot">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="editingRecord.set(null)">Cancel</button>
+          <button type="submit" class="stitch-btn stitch-btn--primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Scan Log Confirmation Modal (Admin Only) -->
+@if (deleteConfirmRecord(); as r) {
+  <div class="modal-backdrop" (click)="deleteConfirmRecord.set(null)">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Delete record {{ r.recordId }}?</h3>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0; font-size:13.5px; color:var(--text-secondary);">
+          Permanently remove entry/exit log for <strong class="font-mono">{{ r.vehicleNumber }}</strong>?
+        </p>
+        <div class="record-modal-foot">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="deleteConfirmRecord.set(null)">Cancel</button>
+          <button type="button" class="stitch-btn stitch-btn--danger-outline" (click)="confirmDeleteRecord()">Yes, delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Export Choice Modal -->
+@if (showExportModal()) {
+  <div class="modal-backdrop" (click)="showExportModal.set(false)">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Export Entry / Exit History</h3>
+          <p>Download {{ total() }} filtered record(s)</p>
+        </div>
+        <button type="button" class="modal-close" (click)="showExportModal.set(false)">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-options">
+          <button type="button" class="export-opt" [disabled]="busy()" (click)="exportCsv()">
+            <strong>Filtered Records (CSV)</strong>
+            <span>All 16 columns for current filter</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Import CSV Modal -->
+@if (showImportModal()) {
+  <div class="modal-backdrop" (click)="closeImport()">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Import Entry / Exit CSV</h3>
+          <p>Upload a 16-column exported history CSV file</p>
+        </div>
+        <button type="button" class="modal-close" (click)="closeImport()">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="import-drop">
+          <input type="file" accept=".csv,text/csv" (change)="onCsvFileSelected($event)" hidden />
+          <lucide-icon [img]="icons.Upload" [size]="24"></lucide-icon>
+          <strong>Click to choose a CSV file</strong>
+          <span>Supports the 16-column Entry / Exit History schema</span>
+        </label>
+
+        @if (importedPreview().length > 0) {
+          <div class="import-summary">
+            <span>Loaded <strong>{{ importedFileName() }}</strong> ({{ importedPreview().length }} records)</span>
+            <button type="button" class="stitch-btn stitch-btn--primary" [disabled]="busy()" (click)="commitCsvImport()">
+              {{ busy() ? 'Importing...' : 'Import into History' }}
+            </button>
+          </div>
+        }
+        @if (importResult(); as res) {
+          <div class="import-summary" style="flex-direction:column; align-items:flex-start;">
+            <span><strong>{{ res.imported }}</strong> imported, <strong>{{ res.skipped }}</strong> skipped</span>
+            @for (e of res.errors.slice(0, 5); track $index) {
+              <span style="font-size:12px;">{{ e }}</span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}

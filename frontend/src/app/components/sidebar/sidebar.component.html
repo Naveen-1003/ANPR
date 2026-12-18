@@ -1,0 +1,207 @@
+<aside
+  class="sidebar"
+  [class.sidebar--open]="mobileOpen"
+  [class.sidebar--security]="auth.isSecurity()"
+>
+  @if (auth.isSecurity()) {
+    <div class="sidebar__body">
+      <nav aria-label="Security Sidebar Navigation" class="sidebar__nav sidebar__nav--security">
+        <a
+          routerLink="/live-monitoring"
+          routerLinkActive="sidebar__link--active"
+          (click)="onNavClick()"
+          class="sidebar__link sidebar__link--security"
+        >
+          <span class="sidebar__link-main">
+            <lucide-icon [img]="icons.Radio" [size]="22" class="sidebar__icon"></lucide-icon>
+            <span>Live Gate</span>
+          </span>
+          @if (store.serviceState() === 'on') {
+            <span class="sidebar__live-dot sidebar__live-dot--lg" title="Live"></span>
+          }
+        </a>
+
+        <a
+          routerLink="/vehicle-management"
+          routerLinkActive="sidebar__link--active"
+          (click)="onNavClick()"
+          class="sidebar__link sidebar__link--security"
+        >
+          <span class="sidebar__link-main">
+            <lucide-icon [img]="icons.Car" [size]="22" class="sidebar__icon"></lucide-icon>
+            <span>Vehicles Inside</span>
+          </span>
+          @if (store.serviceState() === 'on') {
+            <span class="sidebar__badge sidebar__badge--lg">{{ store.insideCount() }}</span>
+          }
+        </a>
+
+        <a
+          routerLink="/alerts"
+          routerLinkActive="sidebar__link--active"
+          (click)="onNavClick()"
+          class="sidebar__link sidebar__link--security"
+        >
+          <span class="sidebar__link-main">
+            <lucide-icon [img]="icons.AlertTriangle" [size]="22" class="sidebar__icon"></lucide-icon>
+            <span>Unclear Plates</span>
+          </span>
+          @if (store.serviceState() === 'on') {
+            <span class="sidebar__badge sidebar__badge--warning sidebar__badge--lg">
+              {{ store.pendingUnrecognizedCount() }}
+            </span>
+          }
+        </a>
+
+        <a
+          routerLink="/access-logs"
+          routerLinkActive="sidebar__link--active"
+          (click)="onNavClick()"
+          class="sidebar__link sidebar__link--security"
+        >
+          <span class="sidebar__link-main">
+            <lucide-icon [img]="icons.Clock" [size]="22" class="sidebar__icon"></lucide-icon>
+            <span>History</span>
+          </span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="sidebar__footer">
+      <button type="button" class="sidebar__logout sidebar__logout--security" (click)="logoutClick.emit()">
+        <lucide-icon [img]="icons.LogOut" [size]="22"></lucide-icon>
+        <span>Logout</span>
+      </button>
+    </div>
+  } @else {
+    <div class="sidebar__body">
+      <div class="sidebar__group">
+        <div class="sidebar__heading">MAIN MENU</div>
+        <nav aria-label="Primary Sidebar Navigation" class="sidebar__nav">
+          <a
+            routerLink="/overview"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.LayoutGrid" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Overview</span>
+            </span>
+          </a>
+
+          <a
+            routerLink="/live-monitoring"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.Radio" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Live Gate Monitoring</span>
+            </span>
+            @if (store.serviceState() === 'on') {
+              <span class="sidebar__live-dot" title="Live"></span>
+            }
+          </a>
+
+          <a
+            routerLink="/vehicle-management"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.Car" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Vehicles Inside</span>
+            </span>
+            <span class="sidebar__badge">{{ store.insideCount() }}</span>
+          </a>
+
+          <a
+            routerLink="/alerts"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.AlertTriangle" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Unclear Plates</span>
+            </span>
+            <span class="sidebar__badge sidebar__badge--warning">
+              {{ store.pendingUnrecognizedCount() }}
+            </span>
+          </a>
+
+          <a
+            routerLink="/access-logs"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.Clock" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Entry / Exit History</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- SYSTEM SECTION -->
+      <div class="sidebar__group">
+        <div class="sidebar__heading sidebar__heading--flex">
+          <span>SYSTEM</span>
+        </div>
+        <nav aria-label="System Sidebar Navigation" class="sidebar__nav">
+          <a
+            routerLink="/gates"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.DoorOpen" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Gates</span>
+            </span>
+          </a>
+
+          <a
+            routerLink="/cameras"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.Video" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Camera Management</span>
+            </span>
+          </a>
+
+          <a
+            routerLink="/settings"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavClick()"
+            class="sidebar__link"
+          >
+            <span class="sidebar__link-main">
+              <lucide-icon [img]="icons.Settings" [size]="18" class="sidebar__icon"></lucide-icon>
+              <span>Settings</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+    </div>
+
+    <div class="sidebar__footer">
+      <button type="button" class="sidebar__logout" (click)="logoutClick.emit()">
+        <lucide-icon [img]="icons.LogOut" [size]="18"></lucide-icon>
+        <span>Logout</span>
+      </button>
+    </div>
+  }
+</aside>
+
+@if (mobileOpen) {
+  <div class="sidebar-backdrop" (click)="closeMobile.emit()"></div>
+}

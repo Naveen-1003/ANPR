@@ -1,0 +1,68 @@
+﻿<section class="login-screen">
+  <div class="login-card">
+    <div class="login-card__brand">
+      <div class="login-card__emblem">
+        <lucide-icon [img]="icons.ShieldCheck" [size]="20"></lucide-icon>
+      </div>
+      <div>
+        <div class="login-card__brand-title">SRM TRICHY — ANPR Gate Security</div>
+        <div class="login-card__brand-sub">Institutional Vehicle Entry &amp; Exit System</div>
+      </div>
+    </div>
+
+    <h1 class="login-card__title">Sign in</h1>
+    <p class="login-card__sub">Use your Admin or Gate Security credentials to continue.</p>
+
+    @if (errorMessage()) {
+      <div class="login-error" role="alert">
+        <lucide-icon [img]="icons.AlertCircle" [size]="16"></lucide-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <form (ngSubmit)="onSubmit()" class="login-form">
+      <div>
+        <label for="loginUsername" class="login-form__label">Username</label>
+        <input
+          id="loginUsername"
+          name="loginUsername"
+          type="text"
+          required
+          [(ngModel)]="username"
+          (ngModelChange)="errorMessage.set('')"
+          placeholder="Enter username"
+          autocomplete="off"
+          class="stitch-input login-form__input"
+        />
+      </div>
+
+      <div>
+        <label for="loginPassword" class="login-form__label">Password</label>
+        <div class="login-form__pwd-wrap">
+          <input
+            id="loginPassword"
+            name="loginPassword"
+            required
+            [type]="showPassword ? 'text' : 'password'"
+            [(ngModel)]="password"
+            (ngModelChange)="errorMessage.set('')"
+            placeholder="Enter password"
+            autocomplete="current-password"
+            class="stitch-input login-form__input login-form__input--pwd"
+          />
+          <button
+            type="button"
+            class="login-form__toggle"
+            (click)="showPassword = !showPassword"
+          >
+            {{ showPassword ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="stitch-btn stitch-btn--primary login-form__submit" [disabled]="submitting()">
+        {{ submitting() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+  </div>
+</section>

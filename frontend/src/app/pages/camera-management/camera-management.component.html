@@ -1,0 +1,344 @@
+<section class="cameras-page">
+  <!-- Header -->
+  <div class="cameras-page__header">
+    <div>
+      <h1 class="cameras-page__title">Camera Management</h1>
+      <p class="cameras-page__subtitle">
+        Configure gate cameras, check network connections, and set minimum confidence thresholds.
+      </p>
+    </div>
+
+    @if (auth.isAdmin()) {
+      <button type="button" class="stitch-btn stitch-btn--primary" (click)="openAddCamera()">
+        <lucide-icon [img]="icons.Plus" [size]="15"></lucide-icon>
+        <span>Add camera</span>
+      </button>
+    } @else {
+      <span class="pill pill--neutral">Read-only — Security view</span>
+    }
+  </div>
+
+  <!-- 3 Summary Cards -->
+  <div class="cameras-stats">
+    <app-stat-card label="Total cameras" [value]="store.cameras().length"></app-stat-card>
+    <app-stat-card
+      label="Online"
+      [value]="store.onlineCamerasCount()"
+      valueHighlight="success"
+    ></app-stat-card>
+    <app-stat-card
+      label="Offline"
+      [value]="offlineCount()"
+      valueHighlight="danger"
+    ></app-stat-card>
+  </div>
+
+  <!-- Filters Card -->
+  <div class="stitch-card cameras-filters">
+    <div>
+      <label for="camSearch" class="cameras-filter-label">Search</label>
+      <input
+        id="camSearch"
+        type="text"
+        class="stitch-input"
+        placeholder="Name, ID or IP"
+        [ngModel]="searchText()"
+        (ngModelChange)="onSearch($event)"
+      />
+    </div>
+
+    <div>
+      <label for="camGateFilter" class="cameras-filter-label">Gate</label>
+      <select
+        id="camGateFilter"
+        [ngModel]="gateFilter()"
+        (ngModelChange)="gateFilter.set($event)"
+        class="stitch-input"
+      >
+        <option value="All">All gates</option>
+        @for (g of store.gates(); track g.id) {
+          <option [value]="g.id">{{ g.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="camDirFilter" class="cameras-filter-label">Movement direction</label>
+      <select
+        id="camDirFilter"
+        [ngModel]="directionFilter()"
+        (ngModelChange)="directionFilter.set($event)"
+        class="stitch-input"
+      >
+        <option value="All">All</option>
+        <option value="Entry">Entry</option>
+        <option value="Exit">Exit</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="camStatusFilter" class="cameras-filter-label">Status</label>
+      <select
+        id="camStatusFilter"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+        class="stitch-input"
+      >
+        <option value="All">All</option>
+        <option value="Online">Online</option>
+        <option value="Offline">Offline</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Cameras Table -->
+  <div class="stitch-card cam-table-card">
+    <div class="cam-table-card__scroll">
+      <table class="cam-table">
+        <thead>
+          <tr>
+            <th>Camera</th>
+            <th>Gate / direction</th>
+            <th>IP address</th>
+            <th>Connection</th>
+            <th>Status</th>
+            <th>Last seen</th>
+            <th>Confidence</th>
+            <th class="cam-table__th-actions">
+              {{ auth.isAdmin() ? 'Actions' : 'Diagnostics' }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (cam of filteredCameras(); track cam.id) {
+            <tr>
+              <td>
+                <div class="cam-table__name">{{ cam.name }}</div>
+                <div class="font-mono cam-table__id">{{ cam.id }}</div>
+              </td>
+              <td>
+                <div>{{ cam.gate }}</div>
+                <span
+                  class="pill cam-table__dir"
+                  [class.pill--entry]="cam.direction === 'Entry'"
+                  [class.pill--exit]="cam.direction === 'Exit'"
+                >
+                  {{ cam.direction }}
+                </span>
+              </td>
+              <td class="font-mono">{{ cam.ip }}</td>
+              <td>{{ cam.connType }}</td>
+              <td>
+                <span
+                  class="pill"
+                  [class.pill--entry]="cam.status === 'Online'"
+                  [class.pill--danger]="cam.status === 'Offline'"
+                >
+                  @if (cam.status === 'Online') {
+                    <lucide-icon [img]="icons.Check" [size]="11"></lucide-icon>
+                  } @else {
+                    <lucide-icon [img]="icons.XCircle" [size]="11"></lucide-icon>
+                  }
+                  {{ cam.status }}
+                </span>
+              </td>
+              <td>{{ cam.lastSeenAt ? (cam.lastSeenAt | istShort) : 'Never' }}</td>
+              <td><strong>{{ cam.confidence }}%</strong></td>
+              <td class="cam-table__actions-cell">
+              <div class="cam-table__actions">
+                <button
+                  type="button"
+                  class="stitch-btn stitch-btn--soft-blue"
+                  [disabled]="checkingCameraId() === cam.id"
+                  (click)="pingCamera(cam)"
+                >
+                  @if (checkingCameraId() === cam.id) {
+                    Checking…
+                  } @else if (checkResults()[cam.id]) {
+                    {{ checkResults()[cam.id] }}
+                  } @else {
+                    Check connection
+                  }
+                </button>
+                @if (auth.isAdmin()) {
+                  <button
+                    type="button"
+                    class="stitch-btn stitch-btn--secondary"
+                    (click)="openEditCamera(cam)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="stitch-btn stitch-btn--secondary"
+                    (click)="togglePower(cam)"
+                  >
+                    {{ cam.status === 'Online' ? 'Turn off' : 'Turn on' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="stitch-btn stitch-btn--danger-outline"
+                    (click)="deleteConfirmCamera.set(cam)"
+                  >
+                    Delete
+                  </button>
+                }
+              </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="cam-table__empty">
+                No cameras match the selected filters.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Add / Edit Camera Side Drawer (Admin Only) -->
+@if (showCameraDrawer()) {
+  <div class="drawer-backdrop" (click)="showCameraDrawer.set(false)">
+    <div class="drawer-panel" (click)="$event.stopPropagation()">
+      <div class="drawer-head">
+        <h3>{{ editingCameraId() ? 'Edit camera — ' + editingCameraId() : 'Add camera' }}</h3>
+        <button type="button" class="modal-close" (click)="showCameraDrawer.set(false)">✕</button>
+      </div>
+
+      <form (ngSubmit)="saveCamera()" class="drawer-body">
+        @if (editingCameraId()) {
+          <div>
+            <label for="camId" class="form-label">Camera ID</label>
+            <input id="camId" name="camId" type="text" disabled [ngModel]="camFormId" class="stitch-input font-mono" />
+          </div>
+        }
+
+        <div>
+          <label for="camName" class="form-label">Camera name</label>
+          <input
+            id="camName"
+            name="camName"
+            type="text"
+            required
+            [(ngModel)]="camFormName"
+            placeholder="Main Gate Entry Camera"
+            class="stitch-input"
+          />
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label for="camGate" class="form-label">Gate</label>
+            <select id="camGate" name="camGate" [(ngModel)]="camFormGateId" class="stitch-input">
+              @for (g of store.gates(); track g.id) {
+                <option [value]="g.id">{{ g.name }}{{ g.active ? '' : ' (disabled)' }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="camDir" class="form-label">Direction</label>
+            <select id="camDir" name="camDir" [(ngModel)]="camFormDirection" class="stitch-input">
+              <option value="Entry">Entry</option>
+              <option value="Exit">Exit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div>
+            <label for="camIp" class="form-label">IP address</label>
+            <input
+              id="camIp"
+              name="camIp"
+              type="text"
+              required
+              [(ngModel)]="camFormIp"
+              placeholder="192.168.10.21"
+              class="stitch-input font-mono"
+            />
+          </div>
+          <div>
+            <label for="camConn" class="form-label">Connection type</label>
+            <select id="camConn" name="camConn" [(ngModel)]="camFormConnType" class="stitch-input">
+              <option value="RTSP Stream">RTSP Stream</option>
+              <option value="ONVIF">ONVIF</option>
+              <option value="HTTPS Push">HTTPS Push</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="camConf" class="form-label">Minimum confidence (%)</label>
+          <input
+            id="camConf"
+            name="camConf"
+            type="number"
+            min="50"
+            max="100"
+            required
+            [(ngModel)]="camFormConfidence"
+            class="stitch-input"
+          />
+        </div>
+
+        <div>
+          <label for="camNotes" class="form-label">Notes</label>
+          <textarea
+            id="camNotes"
+            name="camNotes"
+            rows="2"
+            [(ngModel)]="camFormNotes"
+            placeholder="Mounting position or lane notes"
+            class="stitch-textarea"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="camStream" class="form-label">Stream URL (optional)</label>
+          <input
+            id="camStream"
+            name="camStream"
+            type="text"
+            [(ngModel)]="camFormStreamUrl"
+            placeholder="rtsp://... or https://..."
+            class="stitch-input font-mono"
+          />
+        </div>
+
+        <div class="drawer-foot">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showCameraDrawer.set(false)">
+            Cancel
+          </button>
+          <button type="submit" class="stitch-btn stitch-btn--primary" [disabled]="saving()">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Camera Confirmation Modal (Admin Only) -->
+@if (deleteConfirmCamera(); as cam) {
+  <div class="modal-backdrop" (click)="deleteConfirmCamera.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Delete camera</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">
+          Remove camera <strong class="font-mono">{{ cam.id }}</strong> ({{ cam.name }})?
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="deleteConfirmCamera.set(null)">
+            Cancel
+          </button>
+          <button type="button" class="stitch-btn stitch-btn--danger-outline" (click)="confirmDeleteCamera()">
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

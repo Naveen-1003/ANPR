@@ -1,0 +1,309 @@
+<section class="gates-page">
+  <!-- Header -->
+  <div class="gates-page__header">
+    <div>
+      <h1 class="gates-page__title">Gates</h1>
+      <p class="gates-page__subtitle">
+        Add your campus gates, then attach an entry camera and an exit camera to each one.
+      </p>
+    </div>
+
+    @if (auth.isAdmin()) {
+      <button type="button" class="stitch-btn stitch-btn--primary" (click)="openAddGate()">
+        <lucide-icon [img]="icons.Plus" [size]="15"></lucide-icon>
+        <span>Add gate</span>
+      </button>
+    } @else {
+      <span class="pill pill--neutral">Read-only — Security view</span>
+    }
+  </div>
+
+  <!-- 3 Summary KPI Stat Cards -->
+  <div class="gates-stats">
+    <app-stat-card label="Total gates" [value]="store.gates().length"></app-stat-card>
+    <app-stat-card
+      label="Active gates"
+      [value]="activeGatesCount()"
+      valueHighlight="success"
+    ></app-stat-card>
+    <app-stat-card
+      label="Cameras attached"
+      [value]="store.cameras().length"
+      valueHighlight="brand"
+    ></app-stat-card>
+  </div>
+
+  <!-- Gates Card Grid -->
+  <div class="gates-grid">
+    @for (gate of store.gates(); track gate.id) {
+      <div class="stitch-card gate-card" [class.gate-card--disabled]="!gate.active">
+        <div class="gate-card__head">
+          <div class="gate-card__title-block">
+            <div class="gate-card__name-row">
+              <h2>{{ gate.name }}</h2>
+              <span class="gate-card__code font-mono">{{ gate.id }}</span>
+            </div>
+            <div class="gate-card__loc">{{ gate.location || 'No location added' }}</div>
+            @if (gate.notes) {
+              <div class="gate-card__notes">{{ gate.notes }}</div>
+            }
+          </div>
+
+          <span class="pill" [class.pill--entry]="gate.active" [class.pill--neutral]="!gate.active">
+            {{ gate.active ? 'Active' : 'Disabled' }}
+          </span>
+        </div>
+
+        <!-- Two Side-by-Side Camera Slots -->
+        <div class="gate-card__lanes">
+          <!-- Entry Slot -->
+          <div class="gate-slot">
+            <div class="gate-slot__top">
+              <span class="pill pill--entry">Entry</span>
+              @if (auth.isAdmin() && getGateCameras(gate.id, 'Entry').length === 0) {
+                <button
+                  type="button"
+                  class="gate-slot__add-btn"
+                  [disabled]="!gate.active"
+                  (click)="openAttachCamera(gate, 'Entry')"
+                >
+                  + Add camera
+                </button>
+              }
+            </div>
+
+            @for (cam of getGateCameras(gate.id, 'Entry'); track cam.id) {
+              <div class="gate-slot__cam">
+                <div class="gate-slot__cam-info">
+                  <div class="gate-slot__cam-name">{{ cam.name }}</div>
+                  <div class="gate-slot__cam-ip font-mono">{{ cam.ip }}</div>
+                </div>
+                <span
+                  class="pill"
+                  [class.pill--entry]="cam.status === 'Online'"
+                  [class.pill--danger]="cam.status === 'Offline'"
+                >
+                  @if (cam.status === 'Online') {
+                    <lucide-icon [img]="icons.Check" [size]="11"></lucide-icon>
+                  } @else {
+                    <lucide-icon [img]="icons.XCircle" [size]="11"></lucide-icon>
+                  }
+                  {{ cam.status }}
+                </span>
+              </div>
+            } @empty {
+              <div class="gate-slot__empty">No entry camera yet</div>
+            }
+          </div>
+
+          <!-- Exit Slot -->
+          <div class="gate-slot">
+            <div class="gate-slot__top">
+              <span class="pill pill--exit">Exit</span>
+              @if (auth.isAdmin() && getGateCameras(gate.id, 'Exit').length === 0) {
+                <button
+                  type="button"
+                  class="gate-slot__add-btn"
+                  [disabled]="!gate.active"
+                  (click)="openAttachCamera(gate, 'Exit')"
+                >
+                  + Add camera
+                </button>
+              }
+            </div>
+
+            @for (cam of getGateCameras(gate.id, 'Exit'); track cam.id) {
+              <div class="gate-slot__cam">
+                <div class="gate-slot__cam-info">
+                  <div class="gate-slot__cam-name">{{ cam.name }}</div>
+                  <div class="gate-slot__cam-ip font-mono">{{ cam.ip }}</div>
+                </div>
+                <span
+                  class="pill"
+                  [class.pill--entry]="cam.status === 'Online'"
+                  [class.pill--danger]="cam.status === 'Offline'"
+                >
+                  @if (cam.status === 'Online') {
+                    <lucide-icon [img]="icons.Check" [size]="11"></lucide-icon>
+                  } @else {
+                    <lucide-icon [img]="icons.XCircle" [size]="11"></lucide-icon>
+                  }
+                  {{ cam.status }}
+                </span>
+              </div>
+            } @empty {
+              <div class="gate-slot__empty">No exit camera yet</div>
+            }
+          </div>
+        </div>
+
+        <!-- Card Footer Actions (Admin Only) -->
+        <div class="gate-card__foot">
+          @if (auth.isAdmin()) {
+            <button type="button" class="stitch-btn stitch-btn--secondary" (click)="openEditGate(gate)">
+              Edit
+            </button>
+            <button type="button" class="stitch-btn stitch-btn--secondary" (click)="toggleGate(gate)">
+              {{ gate.active ? 'Disable' : 'Enable' }}
+            </button>
+            <button
+              type="button"
+              class="stitch-btn stitch-btn--danger-outline"
+              [disabled]="hasAttachedCameras(gate)"
+              [title]="hasAttachedCameras(gate) ? 'Remove this gate\'s cameras first' : 'Delete gate'"
+              (click)="deleteConfirmGate.set(gate)"
+            >
+              Delete
+            </button>
+          } @else {
+            <span class="gate-card__ro-note">Read-only view</span>
+          }
+        </div>
+      </div>
+    } @empty {
+      <div class="stitch-card gates-empty">
+        <h3>No gates yet</h3>
+        <p>Add your first campus gate, then attach its entry and exit cameras.</p>
+        @if (auth.isAdmin()) {
+          <button type="button" class="stitch-btn stitch-btn--primary" (click)="openAddGate()">
+            + Add gate
+          </button>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<!-- Add / Edit Gate Modal (Admin Only) -->
+@if (showGateModal()) {
+  <div class="modal-backdrop" (click)="showGateModal.set(false)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ editingGateId() ? 'Edit gate' : 'Add gate' }}</h3>
+        <button type="button" class="modal-close" (click)="showGateModal.set(false)">✕</button>
+      </div>
+      <form (ngSubmit)="saveGate()" class="modal-body">
+        <div>
+          <label for="gateNameInput" class="form-label">Gate name</label>
+          <input
+            id="gateNameInput"
+            name="gateNameInput"
+            type="text"
+            required
+            maxlength="40"
+            [(ngModel)]="gateFormName"
+            placeholder="e.g. Main Gate"
+            class="stitch-input"
+          />
+        </div>
+        @if (editingGateId()) {
+          <div>
+            <label for="gateCodeInput" class="form-label">Gate code</label>
+            <input id="gateCodeInput" name="gateCodeInput" type="text" disabled [ngModel]="gateFormCode" class="stitch-input font-mono" />
+          </div>
+        }
+        <div>
+          <label for="gateLocInput" class="form-label">Location</label>
+          <input
+            id="gateLocInput"
+            name="gateLocInput"
+            type="text"
+            maxlength="80"
+            [(ngModel)]="gateFormLocation"
+            placeholder="e.g. Campus front entrance"
+            class="stitch-input"
+          />
+        </div>
+        <div>
+          <label for="gateNotesInput" class="form-label">Notes</label>
+          <textarea
+            id="gateNotesInput"
+            name="gateNotesInput"
+            rows="2"
+            maxlength="160"
+            [(ngModel)]="gateFormNotes"
+            placeholder="Who uses this gate, lane details"
+            class="stitch-textarea"
+          ></textarea>
+        </div>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showGateModal.set(false)">
+            Cancel
+          </button>
+          <button type="submit" class="stitch-btn stitch-btn--primary">Save gate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Attach Camera to Gate Slot Modal (Admin Only) -->
+@if (showAttachCameraModal()) {
+  <div class="modal-backdrop" (click)="showAttachCameraModal.set(false)">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>Attach {{ camFormDirection }} Camera</h3>
+          <p>{{ camFormGate }}</p>
+        </div>
+        <button type="button" class="modal-close" (click)="showAttachCameraModal.set(false)">✕</button>
+      </div>
+      <form (ngSubmit)="saveAttachedCamera()" class="modal-body">
+        <div class="form-grid-2">
+          <div>
+            <label for="attachCamName" class="form-label">Camera name</label>
+            <input id="attachCamName" name="attachCamName" type="text" required [(ngModel)]="camFormName" class="stitch-input" />
+          </div>
+          <div>
+            <label for="attachCamIp" class="form-label">IP address</label>
+            <input id="attachCamIp" name="attachCamIp" type="text" required [(ngModel)]="camFormIp" class="stitch-input font-mono" />
+          </div>
+          <div>
+            <label for="attachCamConn" class="form-label">Connection type</label>
+            <select id="attachCamConn" name="attachCamConn" [(ngModel)]="camFormConnType" class="stitch-input">
+              <option value="RTSP Stream">RTSP Stream</option>
+              <option value="ONVIF">ONVIF</option>
+              <option value="HTTPS Push">HTTPS Push</option>
+            </select>
+          </div>
+          <div>
+            <label for="attachCamConf" class="form-label">Minimum confidence (%)</label>
+            <input id="attachCamConf" name="attachCamConf" type="number" min="50" max="100" [(ngModel)]="camFormConfidence" class="stitch-input" />
+          </div>
+          <div>
+            <label for="attachCamNotes" class="form-label">Notes</label>
+            <input id="attachCamNotes" name="attachCamNotes" type="text" [(ngModel)]="camFormNotes" placeholder="Lane mounting position" class="stitch-input" />
+          </div>
+        </div>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showAttachCameraModal.set(false)">
+            Cancel
+          </button>
+          <button type="submit" class="stitch-btn stitch-btn--primary">Save camera</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Delete Gate Confirmation Modal (Admin Only) -->
+@if (deleteConfirmGate(); as g) {
+  <div class="modal-backdrop" (click)="deleteConfirmGate.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Delete gate</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">Delete <strong>{{ g.name }}</strong>? This cannot be undone.</p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="deleteConfirmGate.set(null)">
+            Cancel
+          </button>
+          <button type="button" class="stitch-btn stitch-btn--danger-outline" (click)="confirmDeleteGate()">
+            Yes, delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

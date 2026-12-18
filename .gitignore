@@ -1,0 +1,82 @@
+# =====================================================================
+# No.plate - root .gitignore
+# Only `frontend/` and `backend/` are tracked. Everything else at the
+# repository root is ignored. Build output and secrets are ignored
+# everywhere (this also applies inside frontend/ and backend/).
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. Root-level folders that are NOT part of the repo
+# ---------------------------------------------------------------------
+/.claude/
+/.github/
+/docs/
+/progress/
+/v0/
+/v1/
+
+# Any other new top-level folder is ignored by default; add an
+# exception below to track it, e.g.:  !/deploy/
+/*/
+!/frontend/
+!/backend/
+
+# ---------------------------------------------------------------------
+# 2. Secrets / local settings (never commit)
+# ---------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+!**/appsettings.Development.example.json
+*.pfx
+*.pem
+*.key
+secrets.json
+
+# ---------------------------------------------------------------------
+# 3. Node / Angular (frontend)
+# ---------------------------------------------------------------------
+node_modules/
+.angular/
+dist/
+out-tsc/
+tmp/
+npm-debug.log*
+yarn-error.log*
+.sass-cache/
+coverage/
+
+# ---------------------------------------------------------------------
+# 4. .NET (backend)
+# ---------------------------------------------------------------------
+bin/
+obj/
+publish/
+logs/
+*.log
+*.user
+*.suo
+*.userosscache
+*.rsuser
+.vs/
+TestResults/
+*.nupkg
+project.lock.json
+
+# Python helper scripts (backend/tools)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---------------------------------------------------------------------
+# 5. Editors / OS
+# ---------------------------------------------------------------------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

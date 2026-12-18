@@ -1,0 +1,207 @@
+﻿<section class="live-page">
+  <!-- Service Start / Connecting / On Banner -->
+  @if (store.serviceState() === 'off') {
+    <div class="svc-card svc-card--off">
+      <div class="svc-card__icon-circle">
+        <lucide-icon [img]="icons.Power" [size]="36"></lucide-icon>
+      </div>
+      <div class="svc-card__title">Service is off</div>
+      <p class="svc-card__desc">
+        Turn on the live ANPR service to connect gate cameras, database sync, and optical frame capture.
+      </p>
+      @if (store.serviceError()) {
+        <p class="svc-card__desc" role="alert" style="color:#b91c1c;font-weight:600">{{ store.serviceError() }}</p>
+      }
+      <button type="button" class="stitch-btn stitch-btn--emerald svc-card__start-btn" (click)="onStartService()">
+        <lucide-icon [img]="icons.Power" [size]="18"></lucide-icon>
+        <span>Start service</span>
+      </button>
+    </div>
+  } @else if (store.serviceState() === 'connecting') {
+    <div class="svc-card svc-card--connecting">
+      <div class="svc-card__connecting-head">
+        <span class="svc-spinner"></span>
+        <span>Connecting…</span>
+      </div>
+      <div class="svc-steps">
+        @for (step of store.serviceSteps; track step; let i = $index) {
+          @if (i < store.serviceStepsDone()) {
+            <span class="svc-step svc-step--done">
+              <lucide-icon [img]="icons.Check" [size]="16"></lucide-icon>
+              {{ step }}
+            </span>
+          } @else {
+            <span class="svc-step svc-step--pending">
+              <span class="svc-spinner svc-spinner--muted"></span>
+              {{ step }}
+            </span>
+          }
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="svc-bar-on">
+      <div class="svc-bar-on__left">
+        <span class="svc-bar-on__pulse"></span>
+        <span class="svc-bar-on__label">Service on</span>
+        <span class="svc-bar-on__sub">RTSP ANPR stream active (IST)</span>
+      </div>
+      <div class="svc-bar-on__actions">
+        <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showStopConfirm.set(true)">
+          <lucide-icon [img]="icons.Power" [size]="15"></lucide-icon>
+          <span>Stop</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Header & Gate Controls -->
+    <div class="live-page__header">
+      <div>
+        <h1 class="live-page__title" [class.live-page__title--security]="auth.isSecurity()">
+          {{ auth.isSecurity() ? 'Live Gate' : 'Live Gate Monitoring' }}
+        </h1>
+        @if (auth.isAdmin()) {
+          <p class="live-page__subtitle">
+            Live CCTV ANPR feed at {{ selectedGateName() }} in Indian Standard Time (IST).
+          </p>
+        }
+      </div>
+
+      <div class="live-page__controls">
+        <div class="live-page__gate-select-wrap">
+          @if (auth.isAdmin()) {
+            <label for="liveGateSelect" class="live-page__label">Gate</label>
+          }
+          <select
+            id="liveGateSelect"
+            [ngModel]="selectedGateId()"
+            (ngModelChange)="onGateChange($event)"
+            aria-label="Gate"
+            class="stitch-input live-page__select"
+          >
+            @for (gate of store.gates(); track gate.id) {
+              <option [value]="gate.id">{{ gate.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (auth.isAdmin()) {
+          <span
+            class="pill"
+            [class.pill--entry]="onlineCountForGate() === gateCameras().length && gateCameras().length > 0"
+            [class.pill--warning]="onlineCountForGate() < gateCameras().length || gateCameras().length === 0"
+          >
+            {{ onlineCountForGate() }} of {{ gateCameras().length }} online
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- Dark Navy CCTV Feed Screens (Always Combined Entry + Exit Side-by-Side) -->
+    <div class="live-feeds">
+      <ng-container *ngTemplateOutlet="feedCardTpl; context: { cam: entryCamera(), lane: 'Entry' }"></ng-container>
+      <ng-container *ngTemplateOutlet="feedCardTpl; context: { cam: exitCamera(), lane: 'Exit' }"></ng-container>
+    </div>
+  }
+</section>
+
+<!-- Template for Individual Camera Dark Feed Screen -->
+<ng-template #feedCardTpl let-cam="cam" let-lane="lane">
+  @if (cam) {
+    <div class="cctv-screen">
+      <div class="cctv-screen__top">
+        <div class="cctv-screen__top-left">
+          <span
+            class="cctv-live-pill"
+            [class.cctv-live-pill--on]="cam.status === 'Online'"
+            [class.cctv-live-pill--off]="cam.status === 'Offline'"
+          >
+            <span class="cctv-live-pill__dot"></span>
+            <span>{{ cam.status === 'Online' ? 'LIVE' : 'OFFLINE' }}</span>
+          </span>
+          <span class="cctv-screen__cam-name">{{ cam.name }}</span>
+          <span class="pill" [class.pill--entry]="cam.direction === 'Entry'" [class.pill--exit]="cam.direction === 'Exit'">
+            {{ cam.direction | uppercase }}
+          </span>
+        </div>
+        <div class="cctv-screen__meta font-mono">
+          {{ cam.gate }} • {{ cam.id }} ({{ cam.ip }}) • IST
+        </div>
+      </div>
+
+      <div class="cctv-screen__stage">
+        <div class="cctv-screen__stage-title">{{ cam.gate }} — {{ cam.name }}</div>
+        @if (cam.status === 'Offline') {
+          <lucide-icon [img]="icons.VideoOff" [size]="44" class="cctv-screen__offline-icon"></lucide-icon>
+          <div class="cctv-screen__offline-text">Camera offline — no live signal</div>
+          <div class="cctv-screen__offline-sub">Last seen: {{ cam.lastSeenAt ? (cam.lastSeenAt | istDateTime) : 'Never' }}</div>
+        } @else if (getLatestForCamera(cam); as latest) {
+          <div class="cctv-screen__capture-row">
+            @if (latest.imageUrl) {
+              <img [secureSrc]="latest.imageUrl" alt="Vehicle photo" style="max-height:200px;max-width:100%;border-radius:8px;object-fit:cover" />
+            } @else {
+            <app-vehicle-illustration
+              mode="camera"
+              [vehicleStyle]="latest.vehicleStyle || 'pickup'"
+              [plateText]="latest.vehicleNumber"
+            ></app-vehicle-illustration>
+            }
+            <app-plate-badge [plateNumber]="latest.vehicleNumber" size="lg"></app-plate-badge>
+          </div>
+          <div class="cctv-screen__latest-caption">
+            Latest vehicle number read:
+            <strong>{{ latest.vehicleNumber }}</strong>
+            ({{ latest.time | istTime }} IST · {{ latest.confidence ?? '-' }}% OCR)
+          </div>
+        } @else {
+          <div class="cctv-screen__waiting">
+            <span class="svc-spinner svc-spinner--muted"></span>
+            <span>Live — waiting for the next vehicle…</span>
+          </div>
+        }
+      </div>
+
+      <div class="cctv-screen__footer">
+        <span>
+          Status: <strong>{{ cam.status }}</strong> • Connection:
+          <strong>{{ cam.connType }}</strong> • Min confidence:
+          <strong>{{ cam.confidence }}%</strong>
+        </span>
+        <span>Time zone: India Standard Time (IST)</span>
+      </div>
+    </div>
+  } @else {
+    <div class="cctv-empty">
+      <lucide-icon [img]="icons.VideoOff" [size]="38" class="cctv-empty__icon"></lucide-icon>
+      <div class="cctv-empty__title">No {{ lane.toLowerCase() }} camera on {{ selectedGateName() }}</div>
+      <p class="cctv-empty__sub">
+        Attach a camera to this gate in Camera Management or Gates to view its live stream.
+      </p>
+      @if (auth.isAdmin()) {
+        <a routerLink="/cameras" class="stitch-btn stitch-btn--primary">
+          Configure Cameras
+        </a>
+      } @else {
+        <span class="pill pill--neutral">Read-only — Admin access required</span>
+      }
+    </div>
+  }
+</ng-template>
+
+<!-- Stop Service Confirmation Modal -->
+@if (showStopConfirm()) {
+  <div class="modal-backdrop" (click)="showStopConfirm.set(false)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Stop service?</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">Live camera feeds and automatic ANPR capture will pause until restarted.</p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showStopConfirm.set(false)">Cancel</button>
+          <button type="button" class="stitch-btn stitch-btn--primary" (click)="onConfirmStopService()">Yes, stop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

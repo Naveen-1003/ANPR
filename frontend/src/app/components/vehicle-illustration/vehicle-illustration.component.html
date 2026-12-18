@@ -1,0 +1,178 @@
+@if (mode === 'camera') {
+  <div class="cam-frame">
+    <div [style.filter]="blurPx ? 'blur(' + blurPx + 'px)' : null">
+      @if (vehicleStyle === 'bike') {
+        <svg
+          [attr.width]="small ? 88 : 260"
+          [attr.height]="small ? 48 : 140"
+          viewBox="0 0 230 116"
+          class="cam-svg"
+          role="img"
+          [attr.aria-label]="'Camera capture ' + plateText"
+        >
+          <rect x="0" y="84" width="230" height="32" fill="#CBD5E1" />
+          <line x1="12" y1="98" x2="218" y2="98" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6 4" />
+          <circle cx="68" cy="82" r="17" fill="none" stroke="#0F172A" stroke-width="5" />
+          <circle cx="168" cy="82" r="17" fill="none" stroke="#0F172A" stroke-width="5" />
+          <path d="M68 82 L100 52 L140 54 L168 82" fill="none" stroke="#334155" stroke-width="3.5" stroke-linejoin="round" />
+          <path d="M140 54 L150 36 L166 36" fill="none" stroke="#334155" stroke-width="3.5" stroke-linecap="round" />
+          <path d="M96 50 Q112 40 134 50 L128 58 L100 58 Z" fill="#FFFFFF" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+          <rect x="22" y="62" width="44" height="12" rx="2" fill="#EFF6FF" stroke="#2563EB" stroke-width="1" />
+          <text x="44" y="71" text-anchor="middle" fill="#0F172A" font-family="monospace" font-size="6.5" font-weight="700">
+            {{ distortionReason === 'No plate found' ? '' : plateText }}
+          </text>
+        </svg>
+      } @else {
+        <svg
+          [attr.width]="small ? 88 : 260"
+          [attr.height]="small ? 48 : 140"
+          viewBox="0 0 230 116"
+          class="cam-svg"
+          role="img"
+          [attr.aria-label]="'Camera capture ' + plateText"
+        >
+          <rect x="0" y="84" width="230" height="32" fill="#CBD5E1" />
+          <line x1="12" y1="98" x2="218" y2="98" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6 4" />
+          <path [attr.d]="cameraBodyPath" fill="#FFFFFF" stroke="#334155" stroke-width="2.5" stroke-linejoin="round" />
+          <circle cx="62" cy="84" r="15" fill="#0F172A" />
+          <circle cx="62" cy="84" r="7" fill="#94A3B8" />
+          <circle cx="174" cy="84" r="15" fill="#0F172A" />
+          <circle cx="174" cy="84" r="7" fill="#94A3B8" />
+          <rect x="82" y="64" width="66" height="14" rx="2" fill="#EFF6FF" stroke="#2563EB" stroke-width="1" />
+          <text x="115" y="74" text-anchor="middle" fill="#0F172A" font-family="monospace" font-size="8.5" font-weight="700">
+            {{ distortionReason === 'No plate found' ? '' : plateText }}
+          </text>
+        </svg>
+      }
+    </div>
+
+    @if (distortionReason === 'Glare') {
+      <div class="cam-glare"></div>
+    }
+    @if (distortionReason === 'Plate partly hidden') {
+      <div class="cam-occlusion"></div>
+    }
+  </div>
+} @else {
+  <svg viewBox="0 0 280 142" class="card-svg" role="img" [attr.aria-label]="vehicleStyle + ' ' + plateText">
+    <defs>
+      <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" />
+        <stop offset="65%" stop-color="#F1F5F9" />
+        <stop offset="100%" stop-color="#CBD5E1" />
+      </linearGradient>
+    </defs>
+    <ellipse cx="140" cy="128" rx="116" ry="7" fill="#CBD5E1" opacity="0.65" />
+
+    @switch (vehicleStyle) {
+      @case ('bike') {
+        <circle cx="78" cy="102" r="22" fill="none" stroke="#0F172A" stroke-width="6" />
+        <circle cx="78" cy="102" r="14" fill="none" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="78" cy="102" r="5" fill="#475569" />
+        <circle cx="202" cy="102" r="22" fill="none" stroke="#0F172A" stroke-width="6" />
+        <circle cx="202" cy="102" r="14" fill="none" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="202" cy="102" r="5" fill="#475569" />
+        <path d="M78 102 L116 64 L172 68 L202 102" fill="none" stroke="#334155" stroke-width="4" stroke-linejoin="round" />
+        <path d="M78 102 L106 42 L120 42" fill="none" stroke="#334155" stroke-width="4" stroke-linecap="round" />
+        <path d="M108 58 Q128 46 146 60 L138 72 L110 70 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M144 62 Q168 58 192 56 L186 68 L142 70 Z" fill="#1E293B" />
+        <rect x="118" y="74" width="32" height="22" rx="4" fill="#CBD5E1" stroke="#475569" stroke-width="1.5" />
+        <path d="M148 94 L208 88 L212 94 L150 100 Z" fill="#94A3B8" stroke="#475569" stroke-width="1.5" />
+        <circle cx="98" cy="52" r="6" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.5" />
+      }
+      @case ('auto') {
+        <path d="M68 78 L84 36 Q90 30 102 30 L194 30 Q206 30 208 42 L212 92 L62 92 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M66 78 L212 78 L212 96 L64 96 Z" fill="#FACC15" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M74 68 L88 38 L108 38 L98 70 Z" fill="#1E293B" />
+        <path d="M114 38 L154 38 L154 74 L114 74 Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5" />
+        <path d="M160 38 L196 38 L200 74 L160 74 Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5" />
+        <circle cx="66" cy="74" r="5" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.2" />
+        <circle cx="72" cy="108" r="15" fill="#0F172A" />
+        <circle cx="72" cy="108" r="8" fill="#CBD5E1" />
+        <circle cx="186" cy="108" r="15" fill="#0F172A" />
+        <circle cx="186" cy="108" r="8" fill="#CBD5E1" />
+      }
+      @case ('bus') {
+        <path d="M20 104 L22 44 Q24 32 36 32 L248 32 Q258 32 260 44 L260 104 Q260 108 254 108 L226 108 A19 19 0 0 0 188 108 L92 108 A19 19 0 0 0 54 108 L26 108 Q20 108 20 104 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <rect x="28" y="42" width="32" height="28" rx="2" fill="#1E293B" />
+        <rect x="66" y="42" width="34" height="24" rx="2" fill="#1E293B" />
+        <rect x="105" y="42" width="34" height="24" rx="2" fill="#1E293B" />
+        <rect x="144" y="42" width="34" height="24" rx="2" fill="#1E293B" />
+        <rect x="183" y="42" width="34" height="24" rx="2" fill="#1E293B" />
+        <rect x="222" y="42" width="30" height="24" rx="2" fill="#1E293B" />
+        <rect x="22" y="74" width="238" height="6" fill="#2563EB" opacity="0.85" />
+        <circle cx="73" cy="108" r="18" fill="#0F172A" />
+        <circle cx="73" cy="108" r="10.5" fill="#CBD5E1" />
+        <circle cx="207" cy="108" r="18" fill="#0F172A" />
+        <circle cx="207" cy="108" r="10.5" fill="#CBD5E1" />
+      }
+      @case ('pickup') {
+        <path d="M26 106 L28 84 Q30 78 38 76 L68 72 L86 48 Q91 42 100 42 L152 42 Q158 42 160 48 L162 72 L248 72 Q254 72 256 78 L256 104 Q256 108 250 108 L230 108 A22 22 0 0 0 186 108 L94 108 A22 22 0 0 0 50 108 L32 108 Q26 108 26 106 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M74 71 L90 48 L116 48 L116 71 Z" fill="#1E293B" />
+        <path d="M122 48 L150 48 L154 71 L122 71 Z" fill="#1E293B" />
+        <rect x="26" y="82" width="10" height="10" rx="2" fill="#FEF08A" stroke="#CA8A04" stroke-width="1" />
+        <rect x="249" y="76" width="7" height="14" rx="2" fill="#EF4444" />
+        <circle cx="72" cy="108" r="20" fill="#0F172A" />
+        <circle cx="72" cy="108" r="12" fill="#CBD5E1" />
+        <circle cx="208" cy="108" r="20" fill="#0F172A" />
+        <circle cx="208" cy="108" r="12" fill="#CBD5E1" />
+      }
+      @case ('van') {
+        <path d="M24 106 L26 80 Q28 70 40 62 L64 42 Q72 36 84 36 L242 36 Q254 36 256 48 L258 104 Q258 108 252 108 L228 108 A22 22 0 0 0 184 108 L92 108 A22 22 0 0 0 48 108 L30 108 Q24 108 24 106 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M46 66 L68 43 L102 43 L102 68 L46 68 Z" fill="#1E293B" />
+        <line x1="106" y1="42" x2="106" y2="104" stroke="#CBD5E1" stroke-width="1.5" />
+        <line x1="184" y1="40" x2="184" y2="104" stroke="#CBD5E1" stroke-width="1.5" />
+        <rect x="25" y="82" width="9" height="10" rx="2" fill="#FEF08A" stroke="#CA8A04" stroke-width="1" />
+        <rect x="251" y="70" width="7" height="18" rx="2" fill="#EF4444" />
+        <circle cx="70" cy="108" r="19" fill="#0F172A" />
+        <circle cx="70" cy="108" r="11" fill="#CBD5E1" />
+        <circle cx="206" cy="108" r="19" fill="#0F172A" />
+        <circle cx="206" cy="108" r="11" fill="#CBD5E1" />
+      }
+      @case ('truck') {
+        <rect x="96" y="24" width="164" height="72" rx="4" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" />
+        <path d="M22 104 L24 72 Q26 60 36 52 L54 44 L92 44 L92 106 L22 106 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M36 66 L54 49 L82 49 L82 68 L36 68 Z" fill="#1E293B" />
+        <rect x="92" y="96" width="164" height="10" fill="#334155" />
+        <circle cx="62" cy="108" r="19" fill="#0F172A" />
+        <circle cx="62" cy="108" r="11" fill="#CBD5E1" />
+        <circle cx="204" cy="108" r="19" fill="#0F172A" />
+        <circle cx="204" cy="108" r="11" fill="#CBD5E1" />
+      }
+      @case ('lorry') {
+        <rect x="96" y="24" width="164" height="72" rx="4" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" />
+        <path d="M22 104 L24 72 Q26 60 36 52 L54 44 L92 44 L92 106 L22 106 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M36 66 L54 49 L82 49 L82 68 L36 68 Z" fill="#1E293B" />
+        <rect x="92" y="96" width="164" height="10" fill="#334155" />
+        <circle cx="62" cy="108" r="19" fill="#0F172A" />
+        <circle cx="62" cy="108" r="11" fill="#CBD5E1" />
+        <circle cx="204" cy="108" r="19" fill="#0F172A" />
+        <circle cx="204" cy="108" r="11" fill="#CBD5E1" />
+      }
+      @case ('suv') {
+        <path d="M24 106 L26 80 Q28 72 40 68 L68 64 L92 40 Q98 35 110 35 L218 35 Q232 35 238 48 L250 74 Q256 80 256 90 L256 104 Q256 108 250 108 L228 108 A22 22 0 0 0 184 108 L92 108 A22 22 0 0 0 48 108 L30 108 Q24 108 24 106 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M74 64 L96 42 L134 42 L134 66 Z" fill="#1E293B" />
+        <rect x="140" y="42" width="44" height="24" rx="2" fill="#1E293B" />
+        <path d="M190 42 L218 42 L228 66 L190 66 Z" fill="#1E293B" />
+        <rect x="24" y="80" width="10" height="8" rx="2" fill="#FEF08A" stroke="#CA8A04" stroke-width="1" />
+        <rect x="248" y="76" width="8" height="10" rx="2" fill="#EF4444" />
+        <circle cx="70" cy="108" r="20" fill="#0F172A" />
+        <circle cx="70" cy="108" r="12" fill="#CBD5E1" />
+        <circle cx="206" cy="108" r="20" fill="#0F172A" />
+        <circle cx="206" cy="108" r="12" fill="#CBD5E1" />
+      }
+      @default {
+        <path d="M22 106 L24 84 Q26 75 40 72 L78 68 L108 44 Q116 39 128 39 L192 39 Q204 39 214 48 L234 68 L252 74 Q258 78 258 88 L258 104 Q258 108 252 108 L228 108 A20 20 0 0 0 188 108 L92 108 A20 20 0 0 0 52 108 L28 108 Q22 108 22 106 Z" [attr.fill]="'url(#' + gradientId + ')'" stroke="#334155" stroke-width="2" stroke-linejoin="round" />
+        <path d="M84 68 L112 45 L150 45 L150 68 Z" fill="#1E293B" />
+        <path d="M156 45 L196 45 L218 68 L156 68 Z" fill="#1E293B" />
+        <line x1="153" y1="43" x2="153" y2="102" stroke="#CBD5E1" stroke-width="1.5" />
+        <rect x="23" y="84" width="10" height="7" rx="2" fill="#FEF08A" stroke="#CA8A04" stroke-width="1" />
+        <rect x="250" y="78" width="8" height="9" rx="2" fill="#EF4444" />
+        <circle cx="72" cy="108" r="18" fill="#0F172A" />
+        <circle cx="72" cy="108" r="11" fill="#CBD5E1" />
+        <circle cx="208" cy="108" r="18" fill="#0F172A" />
+        <circle cx="208" cy="108" r="11" fill="#CBD5E1" />
+      }
+    }
+  </svg>
+}

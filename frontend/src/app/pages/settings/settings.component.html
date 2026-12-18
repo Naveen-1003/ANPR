@@ -1,0 +1,301 @@
+<section class="settings-page">
+  <div class="settings-page__header">
+    <div>
+      <h1 class="settings-page__title">Settings &amp; Administration</h1>
+      <p class="settings-page__subtitle">
+        Manage system recognition rules, long-stay limits, fixed IST timezone, and view the activity log.
+      </p>
+    </div>
+
+    @if (!auth.isAdmin()) {
+      <span class="pill pill--neutral">Read-only — Security view</span>
+    }
+  </div>
+
+  <div class="settings-workspace">
+    <!-- Left Sub-Tabs -->
+    <div class="settings-nav stitch-card">
+      <button
+        type="button"
+        class="settings-nav__btn"
+        [class.settings-nav__btn--active]="activeTab() === 'system'"
+        (click)="activeTab.set('system')"
+      >
+        System Settings
+      </button>
+      <button
+        type="button"
+        class="settings-nav__btn"
+        [class.settings-nav__btn--active]="activeTab() === 'audit'"
+        (click)="activeTab.set('audit')"
+      >
+        Activity Log ({{ auditTotal() }})
+      </button>
+    </div>
+
+    <!-- Right Content -->
+    <div class="settings-content">
+      @if (activeTab() === 'system') {
+        <div class="stitch-card settings-panel">
+          <div class="settings-panel__head">
+            <div>
+              <h2>System Settings</h2>
+              <p>Changes that affect vehicle recording require confirmation.</p>
+            </div>
+            @if (auth.isAdmin()) {
+              <button type="button" class="stitch-btn stitch-btn--primary" (click)="showSaveConfirm.set(true)">
+                <lucide-icon [img]="icons.Save" [size]="15"></lucide-icon>
+                <span>Save settings</span>
+              </button>
+            } @else {
+              <span class="pill pill--neutral">Read-only</span>
+            }
+          </div>
+
+          <div class="rules-list">
+            <!-- OCR Confidence Threshold -->
+            <div class="rule-card">
+              <div class="rule-card__main">
+                <label for="sysOcrInput">Minimum OCR confidence threshold (%)</label>
+                <p>Detections below this confidence score are flagged as Needs review / Unclear Plates (default 80%).</p>
+                <input
+                  id="sysOcrInput"
+                  type="number"
+                  min="50"
+                  max="100"
+                  [disabled]="!auth.isAdmin()"
+                  [(ngModel)]="ocrConfidence"
+                  class="stitch-input rule-card__input"
+                />
+              </div>
+              @if (auth.isAdmin()) {
+                <button type="button" class="rule-card__restore" (click)="restoreField('ocrConfidence')">
+                  Restore default
+                </button>
+              }
+            </div>
+
+            <!-- Repeat Reads -->
+            <div class="rule-card">
+              <div class="rule-card__main">
+                <label for="sysRepeatInput">Repeat reads window (seconds)</label>
+                <p>Ignore the same vehicle number seen again at the same gate within this many seconds (default 30).</p>
+                <input
+                  id="sysRepeatInput"
+                  type="number"
+                  min="5"
+                  max="300"
+                  [disabled]="!auth.isAdmin()"
+                  [(ngModel)]="repeatWindow"
+                  class="stitch-input rule-card__input"
+                />
+              </div>
+              @if (auth.isAdmin()) {
+                <button type="button" class="rule-card__restore" (click)="restoreField('repeatWindow')">
+                  Restore default
+                </button>
+              }
+            </div>
+
+            <!-- Long Stay -->
+            <div class="rule-card">
+              <div class="rule-card__main">
+                <label for="sysLongStayInput">Long stay limit (hours)</label>
+                <p>Time inside after which a vehicle is marked Long stay (default 10 hours).</p>
+                <input
+                  id="sysLongStayInput"
+                  type="number"
+                  min="1"
+                  max="72"
+                  [disabled]="!auth.isAdmin()"
+                  [(ngModel)]="longStayHours"
+                  class="stitch-input rule-card__input"
+                />
+              </div>
+              @if (auth.isAdmin()) {
+                <button type="button" class="rule-card__restore" (click)="restoreField('longStayHours')">
+                  Restore default
+                </button>
+              }
+            </div>
+
+            <!-- Photos Retention -->
+            <div class="rule-card">
+              <div class="rule-card__main">
+                <label for="sysPhotoInput">Photos retention (days)</label>
+                <p>Keep captured vehicle number photos for this many days before cleanup (default 90).</p>
+                <input
+                  id="sysPhotoInput"
+                  type="number"
+                  min="7"
+                  max="365"
+                  [disabled]="!auth.isAdmin()"
+                  [(ngModel)]="photoRetention"
+                  class="stitch-input rule-card__input"
+                />
+              </div>
+              @if (auth.isAdmin()) {
+                <button type="button" class="rule-card__restore" (click)="restoreField('photoRetention')">
+                  Restore default
+                </button>
+              }
+            </div>
+
+            <!-- Time Display & Fixed IST -->
+            <div class="rule-two-col">
+              <div class="rule-card rule-card--col">
+                <label for="sysTimeFormat">Time display</label>
+                <p>Choose 12-hour or 24-hour clock format across tables.</p>
+                <select
+                  id="sysTimeFormat"
+                  [disabled]="!auth.isAdmin()"
+                  [(ngModel)]="timeFormat"
+                  class="stitch-input"
+                >
+                  <option value="12-hour">12-hour (e.g. 02:25 PM)</option>
+                  <option value="24-hour">24-hour (e.g. 14:25)</option>
+                </select>
+              </div>
+
+              <div class="rule-card rule-card--col rule-card--fixed">
+                <label>Time zone (Fixed)</label>
+                <p>All records use Indian Standard Time and cannot be changed.</p>
+                <input
+                  type="text"
+                  value="India Standard Time (IST, UTC+05:30)"
+                  disabled
+                  class="stitch-input"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="stitch-card settings-panel">
+          <div class="settings-panel__head">
+            <div>
+              <h2>Activity Log</h2>
+              <p>Read-only log of sign-ins, exports, manual entries, camera changes, and setting updates.</p>
+            </div>
+            <button type="button" class="stitch-btn stitch-btn--secondary" (click)="exportActivityCsv()">
+              <lucide-icon [img]="icons.Download" [size]="15"></lucide-icon>
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          <div class="audit-filters">
+            <div>
+              <label for="auditUser" class="audit-filter-label">User</label>
+              <select
+                id="auditUser"
+                [ngModel]="auditUserFilter()"
+                (ngModelChange)="setAuditUser($event)"
+                class="stitch-input"
+              >
+                <option value="All">All users</option>
+                @for (u of auditUsers(); track u) {
+                  <option [value]="u">{{ u }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
+              <label for="auditType" class="audit-filter-label">Type of action</label>
+              <select
+                id="auditType"
+                [ngModel]="auditTypeFilter()"
+                (ngModelChange)="setAuditType($event)"
+                class="stitch-input"
+              >
+                <option value="All">All Actions</option>
+                <option value="Sign-in">Sign-in</option>
+                <option value="Manual entry">Manual entry</option>
+                <option value="Manual exit">Manual exit</option>
+                <option value="Camera change">Camera change</option>
+                <option value="Setting change">Setting change</option>
+                <option value="Gate change">Gate change</option>
+                <option value="Unrecognized plate">Unrecognized plate</option>
+                <option value="Export">Export</option>
+                <option value="Import">Import</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="auditDate" class="audit-filter-label">Date range</label>
+              <select
+                id="auditDate"
+                [ngModel]="auditDateFilter()"
+                (ngModelChange)="setAuditDate($event)"
+                class="stitch-input"
+              >
+                <option value="All">All Dates (IST)</option>
+                <option value="Today">Today (IST)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="audit-table-wrap">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Date and time (IST)</th>
+                  <th>User</th>
+                  <th>What happened</th>
+                  <th>Item changed</th>
+                  <th>IP address</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of auditRows(); track log.id) {
+                  <tr>
+                    <td class="tabular-nums">{{ log.time | istDateTime }}</td>
+                    <td><strong>{{ log.user }}</strong></td>
+                    <td>{{ log.action }}</td>
+                    <td class="font-mono">{{ log.item }}</td>
+                    <td class="font-mono">{{ log.ip }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="audit-table__empty">No activity entries match these filters.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (auditTotalPages > 1) {
+            <div style="display:flex;gap:12px;align-items:center;justify-content:center;margin:12px 0">
+              <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="auditPage() <= 1" (click)="goAuditPage(auditPage() - 1)">Previous</button>
+              <span>Page {{ auditPage() }} of {{ auditTotalPages }} ({{ auditTotal() }} entries)</span>
+              <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="auditPage() >= auditTotalPages" (click)="goAuditPage(auditPage() + 1)">Next</button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Confirm Save Settings Modal (Admin Only) -->
+@if (showSaveConfirm()) {
+  <div class="modal-backdrop" (click)="showSaveConfirm.set(false)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Save system settings</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">
+          These changes affect how vehicles are recognized and marked Long stay. Save changes?
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showSaveConfirm.set(false)">
+            Cancel
+          </button>
+          <button type="button" class="stitch-btn stitch-btn--primary" (click)="confirmSaveSettings()">
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

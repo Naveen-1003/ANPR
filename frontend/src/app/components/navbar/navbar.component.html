@@ -1,0 +1,99 @@
+<header class="navbar">
+  <div class="navbar__left">
+    <div class="navbar__brand-wrap">
+      <button
+        type="button"
+        class="navbar__menu-btn"
+        (click)="toggleSidebar.emit()"
+        aria-label="Open navigation menu"
+      >
+        <lucide-icon [img]="icons.Menu" [size]="20"></lucide-icon>
+      </button>
+
+      <a [routerLink]="auth.defaultRoute()" class="navbar__brand">
+        <div class="navbar__emblem" aria-hidden="true">
+          <lucide-icon [img]="icons.ShieldCheck" [size]="18"></lucide-icon>
+        </div>
+        <div class="navbar__brand-text">
+          <span class="navbar__brand-title">SRM TRICHY</span>
+          <span class="navbar__brand-sub">ANPR Gate Security</span>
+        </div>
+      </a>
+    </div>
+
+    @if (auth.isAdmin()) {
+      <div class="navbar__search">
+        <lucide-icon [img]="icons.Search" [size]="15" class="navbar__search-icon"></lucide-icon>
+        <input
+          type="text"
+          [(ngModel)]="searchInput"
+          (keydown.enter)="onSearchSubmit()"
+          placeholder="Search vehicle number…"
+          aria-label="Search vehicle number"
+          class="navbar__search-input"
+        />
+        @if (searchInput) {
+          <button
+            type="button"
+            class="navbar__search-clear"
+            (click)="searchInput = ''; onSearchSubmit()"
+            aria-label="Clear search"
+          >
+            ✕
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="navbar__right">
+    @if (auth.isAdmin()) {
+      <!-- Live Gate Service Indicator -->
+      <a
+        routerLink="/live-monitoring"
+        class="navbar__svc-pill"
+        [class.navbar__svc-pill--on]="store.serviceState() === 'on'"
+        [class.navbar__svc-pill--connecting]="store.serviceState() === 'connecting'"
+        [class.navbar__svc-pill--off]="store.serviceState() === 'off'"
+        title="Gate ANPR service status"
+      >
+        <span class="navbar__svc-dot"></span>
+        <span>
+          @switch (store.serviceState()) {
+            @case ('on') { Service Live }
+            @case ('connecting') { Connecting… }
+            @default { Service Off }
+          }
+        </span>
+      </a>
+
+      <!-- Admin User Profile + Role Badge -->
+      @if (auth.currentUser(); as user) {
+        <div class="navbar__user">
+          <div class="navbar__avatar">{{ user.displayName.charAt(0).toUpperCase() }}</div>
+          <div class="navbar__user-meta">
+            <div class="navbar__user-name">{{ user.displayName }}</div>
+            <div class="navbar__user-role">&#64;{{ user.username }}</div>
+          </div>
+          <span
+            class="navbar__role-badge navbar__role-badge--admin"
+            title="Signed-in role (log out to switch accounts)"
+          >
+            {{ auth.roleLabel() }}
+          </span>
+        </div>
+      }
+    } @else {
+      <!-- Minimal Security Guard Avatar Badge -->
+      @if (auth.currentUser(); as user) {
+        <div class="navbar__user">
+          <div class="navbar__avatar">{{ user.displayName.charAt(0).toUpperCase() }}</div>
+          <div class="navbar__user-meta">
+            <div class="navbar__user-name">{{ user.displayName }}</div>
+            <div class="navbar__user-role">Security</div>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</header>

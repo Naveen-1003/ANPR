@@ -1,0 +1,52 @@
+@if (!auth.isAuthenticated()) {
+  <router-outlet></router-outlet>
+} @else {
+  <div class="app-shell">
+    <app-navbar (toggleSidebar)="mobileSidebarOpen.set(!mobileSidebarOpen())"></app-navbar>
+
+    <div class="app-body">
+      <app-sidebar
+        [mobileOpen]="mobileSidebarOpen()"
+        (closeMobile)="mobileSidebarOpen.set(false)"
+        (logoutClick)="showLogoutConfirm.set(true)"
+      ></app-sidebar>
+
+      <main class="app-main">
+        <div class="app-content">
+          <router-outlet></router-outlet>
+        </div>
+      </main>
+    </div>
+  </div>
+}
+
+<!-- Logout Confirmation Modal -->
+@if (showLogoutConfirm()) {
+  <div class="modal-backdrop" (click)="showLogoutConfirm.set(false)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Sign out</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">
+          Sign out of the Institutional Vehicle Entry &amp; Exit portal?
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showLogoutConfirm.set(false)">
+            Cancel
+          </button>
+          <button type="button" class="stitch-btn stitch-btn--primary" (click)="onSignOut()">
+            Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Admin first load: full-screen loader until all start-up data has arrived (Security has its own Start service button) -->
+@if (auth.isAdmin() && store.bootState() !== 'idle') {
+  <app-boot-loader (signOut)="onSignOut()"></app-boot-loader>
+}
+
+<app-toast></app-toast>

@@ -1,0 +1,186 @@
+<section class="overview">
+  <!-- Header + Date Range Selector -->
+  <div class="overview__header">
+    <div>
+      <h1 class="overview__title">Dashboard</h1>
+      <p class="overview__subtitle">
+        Campus gate activity and camera status in Indian Standard Time (IST).
+      </p>
+    </div>
+
+    <div class="overview__range-group" role="group" aria-label="Date selector">
+      @for (range of ranges; track range) {
+        <button
+          type="button"
+          class="overview__range-btn"
+          [class.overview__range-btn--active]="selectedRange() === range"
+          (click)="setRange(range)"
+        >
+          {{ range }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- 4 KPI Stat Cards -->
+  <div class="overview__stats">
+    <app-stat-card
+      label="Total Entries"
+      [value]="totalEntries()"
+      subtitle="Across all campus gates"
+      badgeText="Entry"
+      tone="entry"
+    ></app-stat-card>
+
+    <app-stat-card
+      label="Total Exits"
+      [value]="totalExits()"
+      subtitle="Recorded departures"
+      badgeText="Exit"
+      tone="exit"
+    ></app-stat-card>
+
+    <app-stat-card
+      label="Currently Inside"
+      [value]="insideNow()"
+      [subtitle]="insideSub()"
+      subtitleHighlight="warning"
+      badgeText="Inside"
+      tone="neutral"
+    ></app-stat-card>
+
+    <app-stat-card
+      label="Active Cameras"
+      [value]="activeCamerasLabel()"
+      [subtitle]="activeCamerasSub()"
+      subtitleHighlight="success"
+      badgeText="Online"
+      tone="entry"
+    ></app-stat-card>
+  </div>
+
+  <!-- Quick Action Bar -->
+  <div class="overview__quick-bar">
+    <a routerLink="/live-monitoring" class="overview__quick-link">
+      <span class="overview__quick-icon overview__quick-icon--emerald">
+        <lucide-icon [img]="icons.Radio" [size]="16"></lucide-icon>
+      </span>
+      <span class="overview__quick-text">
+        <strong>Live Gate Feeds</strong>
+        <span>Watch Entry &amp; Exit cameras in real time</span>
+      </span>
+      <lucide-icon [img]="icons.ArrowRight" [size]="16" class="overview__quick-arrow"></lucide-icon>
+    </a>
+
+    <a routerLink="/alerts" class="overview__quick-link">
+      <span class="overview__quick-icon overview__quick-icon--amber">
+        <lucide-icon [img]="icons.AlertTriangle" [size]="16"></lucide-icon>
+      </span>
+      <span class="overview__quick-text">
+        <strong>{{ store.pendingUnrecognizedCount() }} Unclear Plates</strong>
+        <span>Verify blurred or glare captures</span>
+      </span>
+      <lucide-icon [img]="icons.ArrowRight" [size]="16" class="overview__quick-arrow"></lucide-icon>
+    </a>
+
+    <a routerLink="/alerts" [queryParams]="{ tab: 'manual' }" class="overview__quick-link">
+      <span class="overview__quick-icon overview__quick-icon--blue">
+        <lucide-icon [img]="icons.Edit3" [size]="16"></lucide-icon>
+      </span>
+      <span class="overview__quick-text">
+        <strong>Manual Entry / Exit</strong>
+        <span>Record plate entry or exit manually</span>
+      </span>
+      <lucide-icon [img]="icons.ArrowRight" [size]="16" class="overview__quick-arrow"></lucide-icon>
+    </a>
+
+    <a routerLink="/vehicle-management" class="overview__quick-link">
+      <span class="overview__quick-icon overview__quick-icon--blue">
+        <lucide-icon [img]="icons.Car" [size]="16"></lucide-icon>
+      </span>
+      <span class="overview__quick-text">
+        <strong>Vehicles Inside ({{ store.insideCount() }})</strong>
+        <span>Inspect parked vehicles &amp; long-stay status</span>
+      </span>
+      <lucide-icon [img]="icons.ArrowRight" [size]="16" class="overview__quick-arrow"></lucide-icon>
+    </a>
+  </div>
+
+  <!-- Full-width Chart.js Vehicle Movements Over Time -->
+  <div class="stitch-card overview__chart-card">
+    <div class="overview__chart-header">
+      <div>
+        <h2 class="overview__section-title">Vehicle Movements Over Time</h2>
+        <p class="overview__section-sub">Comparison of Entry and Exit counts (IST)</p>
+      </div>
+      <div class="overview__legend">
+        <span class="overview__legend-item">
+          <span class="overview__legend-box overview__legend-box--entry"></span> Entry
+        </span>
+        <span class="overview__legend-item">
+          <span class="overview__legend-box overview__legend-box--exit"></span> Exit
+        </span>
+      </div>
+    </div>
+    <div class="overview__chart-wrap">
+      <canvas #movementCanvas></canvas>
+    </div>
+  </div>
+
+  <!-- Recent Entries & Recent Exits (Latest 10) -->
+  <div class="overview__tables">
+    <div class="stitch-card overview__table-card">
+      <div class="overview__table-head">
+        <h2 class="overview__section-title">Recent Entries (Latest 10)</h2>
+        <span class="overview__ist-label">IST</span>
+      </div>
+      <div class="overview__table-scroll">
+        <table class="overview__table">
+          <thead>
+            <tr>
+              <th class="text-left">Vehicle number</th>
+              <th class="text-center">Time</th>
+              <th class="text-right">Gate</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of recentEntries(); track $index) {
+              <tr>
+                <td class="font-mono overview__plate-cell">{{ row.vehicleNumber }}</td>
+                <td class="text-center tabular-nums overview__time-cell">{{ row.time | istTime }}</td>
+                <td class="text-right overview__gate-cell">{{ row.gate }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="stitch-card overview__table-card">
+      <div class="overview__table-head">
+        <h2 class="overview__section-title">Recent Exits (Latest 10)</h2>
+        <span class="overview__ist-label">IST</span>
+      </div>
+      <div class="overview__table-scroll">
+        <table class="overview__table">
+          <thead>
+            <tr>
+              <th class="text-left">Vehicle number</th>
+              <th class="text-center">Time</th>
+              <th class="text-right">Gate</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of recentExits(); track $index) {
+              <tr>
+                <td class="font-mono overview__plate-cell">{{ row.vehicleNumber }}</td>
+                <td class="text-center tabular-nums overview__time-cell">{{ row.time | istTime }}</td>
+                <td class="text-right overview__gate-cell">{{ row.gate }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>

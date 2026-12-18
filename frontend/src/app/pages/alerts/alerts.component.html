@@ -1,0 +1,688 @@
+<section class="alerts-page">
+  @if (auth.isSecurity() && store.serviceState() !== 'on') {
+    <div class="sec-svc-off-card">
+      <lucide-icon [img]="icons.Power" [size]="52" class="sec-svc-off-card__icon"></lucide-icon>
+      <div class="sec-svc-off-card__title">Service is off</div>
+      <a routerLink="/live-monitoring" class="sec-svc-off-card__btn">Go to Live Gate</a>
+    </div>
+  } @else if (auth.isSecurity()) {
+    <div class="sec-unr-tabs" role="tablist" aria-label="Choose view">
+      <button
+        type="button"
+        class="sec-unr-tabs__btn"
+        [class.sec-unr-tabs__btn--active]="sectionTab() === 'unclear'"
+        (click)="sectionTab.set('unclear')"
+      >
+        <lucide-icon [img]="icons.AlertTriangle" [size]="26"></lucide-icon>
+        <span>Photos</span>
+        <span class="sec-unr-tabs__badge">{{ pendingCount() }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="sec-unr-tabs__btn"
+        [class.sec-unr-tabs__btn--active]="sectionTab() === 'manual'"
+        (click)="sectionTab.set('manual')"
+      >
+        <lucide-icon [img]="icons.Keyboard" [size]="26"></lucide-icon>
+        <span>Type plate</span>
+      </button>
+    </div>
+
+    @if (sectionTab() === 'unclear') {
+      <div class="unr-grid">
+        @for (x of captures(); track x.id) {
+          <div class="sec-unr-card">
+            <div class="sec-unr-card__stage">
+              <img *ngIf="x.imageUrl" class="unr-photo" [secureSrc]="x.imageUrl" alt="Vehicle photo" />
+              <app-vehicle-illustration
+                *ngIf="!x.imageUrl"
+                mode="camera"
+                [vehicleStyle]="x.style"
+                [plateText]="x.guess"
+                [distortionReason]="x.reason"
+              ></app-vehicle-illustration>
+
+              <span class="pill pill--warning sec-unr-card__reason">
+                <lucide-icon [img]="icons.AlertTriangle" [size]="12"></lucide-icon>
+                <span>{{ x.reason }}</span>
+              </span>
+            </div>
+
+            <div class="sec-unr-card__meta">
+              <span class="sec-unr-card__time">
+                <lucide-icon [img]="icons.Clock" [size]="16"></lucide-icon>
+                <span>{{ x.time | istTime }}</span>
+              </span>
+              <span
+                class="sec-dir-pill"
+                [class.sec-dir-pill--entry]="x.direction === 'Entry'"
+                [class.sec-dir-pill--exit]="x.direction === 'Exit'"
+              >
+                {{ x.direction === 'Entry' ? '→ ENTRY' : '← EXIT' }}
+              </span>
+            </div>
+
+            <div class="sec-unr-card__actions">
+              <button
+                type="button"
+                class="sec-unr-card__enter-btn"
+                (click)="openIdentifyModal(x)"
+              >
+                <lucide-icon [img]="icons.Pencil" [size]="20"></lucide-icon>
+                <span>Enter plate</span>
+              </button>
+              <button
+                type="button"
+                class="sec-unr-card__dismiss-btn"
+                aria-label="Dismiss capture"
+                (click)="dismissTarget.set(x)"
+              >
+                <lucide-icon [img]="icons.X" [size]="22"></lucide-icon>
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <div class="stitch-card unr-empty">
+            <lucide-icon [img]="icons.CheckCircle2" [size]="40" class="unr-empty__icon"></lucide-icon>
+            <div>All clear — no unrecognizable captures waiting for review.</div>
+          </div>
+        }
+      </div>
+      @if (totalPages() > 1) {
+        <div class="alerts-pager" style="display:flex;gap:12px;align-items:center;justify-content:center;margin:16px 0">
+          <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() <= 1" (click)="goPage(page() - 1)">Previous</button>
+          <span>Page {{ page() }} of {{ totalPages() }}</span>
+          <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() >= totalPages()" (click)="goPage(page() + 1)">Next</button>
+        </div>
+      }
+    } @else {
+      <form (ngSubmit)="submitManualForm()" class="sec-manual-form">
+        <div>
+          <input
+            id="secManualVehNumber"
+            name="secManualVehNumber"
+            type="text"
+            required
+            autocomplete="off"
+            [ngModel]="manualPlate()"
+            (ngModelChange)="onManualPlateChange($event)"
+            placeholder="TN 09 AB 5678"
+            aria-label="Vehicle number"
+            class="sec-manual-form__plate font-mono"
+          />
+
+          @if (isExit()) {
+            <div class="manual-banner manual-banner--exit">
+              <lucide-icon [img]="icons.ArrowDownLeft" [size]="18"></lucide-icon>
+              <span>
+                <strong>Already inside</strong> — {{ (preview()?.minutesInside ?? 0) | minutes }} inside. Submitting will mark <strong>Exit</strong>.
+              </span>
+            </div>
+          } @else if (manualPlate().trim()) {
+            <div class="manual-banner manual-banner--entry">
+              <lucide-icon [img]="icons.ArrowUpRight" [size]="18"></lucide-icon>
+              <span>
+                <strong>New entry</strong> — vehicle is not currently inside. Submitting will record <strong>Entry</strong>.
+              </span>
+            </div>
+          }
+
+          @if (insideChips().length > 0) {
+            <div class="manual-chips">
+              <span class="manual-chips__label">Inside (tap for exit):</span>
+              @for (v of insideChips(); track v.id) {
+                <button type="button" class="manual-chips__btn font-mono" (click)="fillManualPlate(v.vehicleNumber)">
+                  {{ v.vehicleNumber }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="manual-type-grid">
+          @for (vt of vehicleTypes; track vt.key) {
+            <button
+              type="button"
+              class="manual-type-card"
+              [class.manual-type-card--active]="manualStyle() === vt.key"
+              (click)="manualStyle.set(vt.key)"
+            >
+              <div class="manual-type-card__art">
+                <app-vehicle-illustration
+                  [vehicleStyle]="vt.key"
+                  [plateText]="'TYPE-' + vt.key"
+                ></app-vehicle-illustration>
+              </div>
+              <span>{{ vt.label }}</span>
+            </button>
+          }
+        </div>
+
+        <div>
+          <select
+            id="secManualGateSelect"
+            name="secManualGateSelect"
+            [ngModel]="manualGate()"
+            (ngModelChange)="manualGate.set($event)"
+            aria-label="Gate"
+            class="sec-manual-form__gate"
+          >
+            @for (g of activeGates(); track g.id) {
+              <option [value]="g.id">{{ g.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="sec-manual-form__actions">
+          <button
+            type="button"
+            class="sec-manual-form__clear"
+            (click)="clearManualForm()"
+            aria-label="Clear"
+          >
+            <lucide-icon [img]="icons.X" [size]="24"></lucide-icon>
+          </button>
+          <button
+            type="submit"
+            [disabled]="!manualPlate().trim() || busy()"
+            class="sec-manual-form__submit"
+            [class.sec-manual-form__submit--entry]="manualPlate().trim() && !isExit()"
+          >
+            {{ isExit() ? 'Mark Exit' : 'Record Entry' }}
+          </button>
+        </div>
+      </form>
+    }
+  } @else {
+    <div class="alerts-page__header">
+    <div>
+      <h1 class="alerts-page__title">Unclear Plates</h1>
+      <p class="alerts-page__subtitle">
+        Identify captures the camera could not read, or record a vehicle entry or exit manually.
+      </p>
+    </div>
+
+    <div class="alerts-tabs" role="tablist">
+      <button
+        type="button"
+        class="alerts-tabs__btn"
+        [class.alerts-tabs__btn--active]="sectionTab() === 'unclear'"
+        (click)="sectionTab.set('unclear')"
+      >
+        Unclear Plates ({{ pendingCount() }})
+      </button>
+      <button
+        type="button"
+        class="alerts-tabs__btn"
+        [class.alerts-tabs__btn--active]="sectionTab() === 'manual'"
+        (click)="sectionTab.set('manual')"
+      >
+        Manual Entry / Exit
+      </button>
+    </div>
+  </div>
+
+  <!-- SECTION 1: UNCLEAR PLATES QUEUE -->
+  @if (sectionTab() === 'unclear') {
+    <div class="alerts-stats">
+      <app-stat-card
+        label="Waiting for review"
+        [value]="pendingCount()"
+        subtitle="Captures to identify"
+        valueHighlight="warning"
+      ></app-stat-card>
+
+      <app-stat-card
+        label="Identified"
+        [value]="resolvedCount()"
+        subtitle="Added to the vehicle log"
+        valueHighlight="success"
+      ></app-stat-card>
+
+      <app-stat-card
+        label="Dismissed"
+        [value]="dismissedCount()"
+        subtitle="Not a vehicle or not needed"
+      ></app-stat-card>
+    </div>
+
+    <!-- Filters Bar -->
+    <div class="stitch-card alerts-filters">
+      <div class="alerts-status-tabs">
+        <button
+          type="button"
+          class="alerts-status-tabs__btn"
+          [class.alerts-status-tabs__btn--active]="unrStatus() === 'Pending'"
+          (click)="setStatus('Pending')"
+        >
+          Pending
+        </button>
+        <button
+          type="button"
+          class="alerts-status-tabs__btn"
+          [class.alerts-status-tabs__btn--active]="unrStatus() === 'Resolved'"
+          (click)="setStatus('Resolved')"
+        >
+          Identified
+        </button>
+        <button
+          type="button"
+          class="alerts-status-tabs__btn"
+          [class.alerts-status-tabs__btn--active]="unrStatus() === 'Dismissed'"
+          (click)="setStatus('Dismissed')"
+        >
+          Dismissed
+        </button>
+      </div>
+
+      <div class="alerts-filter-selects">
+        <div>
+          <label for="unrGateSelect" class="alerts-filter-label">Gate</label>
+          <select
+            id="unrGateSelect"
+            [ngModel]="gateFilter()"
+            (ngModelChange)="setGate($event)"
+            class="stitch-input"
+          >
+            <option value="All">All gates</option>
+            @for (g of store.gates(); track g.id) {
+              <option [value]="g.id">{{ g.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="unrReasonSelect" class="alerts-filter-label">Why it was not read</label>
+          <select
+            id="unrReasonSelect"
+            [ngModel]="reasonFilter()"
+            (ngModelChange)="setReason($event)"
+            class="stitch-input"
+          >
+            <option value="All">All reasons</option>
+            <option value="Blurred image">Blurred image</option>
+            <option value="Low confidence">Low confidence</option>
+            <option value="Glare">Glare</option>
+            <option value="Plate partly hidden">Plate partly hidden</option>
+            <option value="No plate found">No plate found</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="unrMovSelect" class="alerts-filter-label">Movement</label>
+          <select
+            id="unrMovSelect"
+            [ngModel]="movementFilter()"
+            (ngModelChange)="setMovement($event)"
+            class="stitch-input"
+          >
+            <option value="All">All</option>
+            <option value="Entry">Entry</option>
+            <option value="Exit">Exit</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Capture Cards Grid -->
+    <div class="unr-grid">
+      @for (x of captures(); track x.id) {
+        <div class="stitch-card unr-card" [class.unr-card--pending]="x.status === 'Pending'">
+          <div class="unr-card__stage">
+            <img *ngIf="x.imageUrl" class="unr-photo" [secureSrc]="x.imageUrl" alt="Vehicle photo" />
+            <app-vehicle-illustration
+              *ngIf="!x.imageUrl"
+              mode="camera"
+              [vehicleStyle]="x.style"
+              [plateText]="x.guess"
+              [distortionReason]="x.reason"
+            ></app-vehicle-illustration>
+
+            <span class="pill pill--warning unr-card__reason">
+              <lucide-icon [img]="icons.AlertTriangle" [size]="12"></lucide-icon>
+              {{ x.reason }}
+            </span>
+
+            <span
+              class="unr-card__conf"
+              [class.unr-card__conf--critical]="(x.confidence ?? 0) < 50"
+            >
+              {{ x.confidence === null ? 'Not sure' : x.confidence + '% sure' }}
+            </span>
+          </div>
+
+          <div class="unr-card__head">
+            <div>
+              <div class="unr-card__guess-label">Best guess from camera</div>
+              <div class="unr-card__guess font-mono">{{ x.guess || 'No plate detected' }}</div>
+            </div>
+            <span class="pill" [class.pill--entry]="x.direction === 'Entry'" [class.pill--exit]="x.direction === 'Exit'">
+              {{ x.direction }}
+            </span>
+          </div>
+
+          <div class="unr-card__kv-list">
+            <div class="unr-card__kv">
+              <span>Captured at</span>
+              <strong>{{ x.time | istDateTime }}</strong>
+            </div>
+            <div class="unr-card__kv">
+              <span>Camera</span>
+              <span>{{ x.camera }}</span>
+            </div>
+            <div class="unr-card__kv">
+              <span>Gate</span>
+              <span>{{ x.gate }}</span>
+            </div>
+            <div class="unr-card__kv">
+              <span>Capture ID</span>
+              <span class="font-mono">{{ x.id }}</span>
+            </div>
+          </div>
+
+          <div class="unr-card__foot">
+            @if (x.status === 'Pending') {
+              @if (auth.isAdmin()) {
+                <button
+                  type="button"
+                  class="stitch-btn stitch-btn--soft-blue unr-card__id-btn"
+                  (click)="openIdentifyModal(x)"
+                >
+                  Identify vehicle
+                </button>
+                <button
+                  type="button"
+                  class="stitch-btn stitch-btn--secondary"
+                  (click)="dismissTarget.set(x)"
+                >
+                  Dismiss
+                </button>
+              } @else {
+                <span class="pill pill--neutral" title="Only Admin users can identify or dismiss unclear plates">
+                  Admin only
+                </span>
+              }
+            } @else if (x.status === 'Resolved') {
+              <div class="unr-card__resolved">
+                Identified as <strong class="font-mono">{{ x.resolvedPlate }}</strong> by {{ x.resolvedBy }}
+              </div>
+            } @else {
+              <div class="unr-card__resolved">Dismissed by {{ x.dismissedBy }}</div>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="stitch-card unr-empty">
+          <lucide-icon [img]="icons.CheckCircle2" [size]="40" class="unr-empty__icon"></lucide-icon>
+          <div>
+            @if (unrStatus() === 'Pending') {
+              All clear — no unrecognizable captures waiting for review.
+            } @else {
+              No captures match the selected filters.
+            }
+          </div>
+        </div>
+      }
+    </div>
+    @if (totalPages() > 1) {
+      <div class="alerts-pager" style="display:flex;gap:12px;align-items:center;justify-content:center;margin:16px 0">
+        <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() <= 1" (click)="goPage(page() - 1)">Previous</button>
+        <span>Page {{ page() }} of {{ totalPages() }}</span>
+        <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="page() >= totalPages()" (click)="goPage(page() + 1)">Next</button>
+      </div>
+    }
+  }
+
+  <!-- SECTION 2: MANUAL ENTRY / EXIT (Allowed for both ADMIN and SECURITY) -->
+  @if (sectionTab() === 'manual') {
+    <div class="stitch-card manual-card">
+      <div class="manual-card__intro">
+        <h2>Manual Entry / Exit</h2>
+        <p>
+          Type a vehicle number — new vehicles are recorded as Entry, and vehicles already inside are marked as Exit.
+        </p>
+      </div>
+
+      <form (ngSubmit)="submitManualForm()" class="manual-form">
+        <div>
+          <div class="manual-form__label-row">
+            <label for="manualVehNumber" class="manual-form__label">Vehicle number</label>
+            <span
+              class="pill"
+              [class.pill--neutral]="!manualPlate().trim()"
+              [class.pill--exit]="isExit()"
+              [class.pill--entry]="manualPlate().trim() && !isExit()"
+            >
+              @if (!manualPlate().trim()) {
+                Enter vehicle number
+              } @else if (isExit()) {
+                Exit detected
+              } @else {
+                New entry
+              }
+            </span>
+          </div>
+
+          <input
+            id="manualVehNumber"
+            name="manualVehNumber"
+            type="text"
+            required
+            autocomplete="off"
+            [ngModel]="manualPlate()"
+            (ngModelChange)="onManualPlateChange($event)"
+            placeholder="e.g. TN 09 AB 5678"
+            class="manual-form__plate-input font-mono"
+          />
+
+          @if (isExit()) {
+            <div class="manual-banner manual-banner--exit">
+              <lucide-icon [img]="icons.ArrowDownLeft" [size]="18"></lucide-icon>
+              <span>
+                <strong>Already inside</strong> — {{ (preview()?.minutesInside ?? 0) | minutes }} inside. Submitting will mark <strong>Exit</strong>.
+              </span>
+            </div>
+          } @else if (manualPlate().trim()) {
+            <div class="manual-banner manual-banner--entry">
+              <lucide-icon [img]="icons.ArrowUpRight" [size]="18"></lucide-icon>
+              <span>
+                <strong>New entry</strong> — vehicle is not currently inside. Submitting will record <strong>Entry</strong>.
+              </span>
+            </div>
+          } @else {
+            <div class="manual-banner manual-banner--idle">
+              Type a vehicle number to automatically detect Entry or Exit.
+            </div>
+          }
+
+          @if (insideChips().length > 0) {
+            <div class="manual-chips">
+              <span class="manual-chips__label">Currently inside (tap to mark exit):</span>
+              @for (v of insideChips(); track v.id) {
+                <button type="button" class="manual-chips__btn font-mono" (click)="fillManualPlate(v.vehicleNumber)">
+                  {{ v.vehicleNumber }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div>
+          <label class="manual-form__label">Vehicle type</label>
+          <div class="manual-type-grid">
+            @for (vt of vehicleTypes; track vt.key) {
+              <button
+                type="button"
+                class="manual-type-card"
+                [class.manual-type-card--active]="manualStyle() === vt.key"
+                (click)="manualStyle.set(vt.key)"
+              >
+                <div class="manual-type-card__art">
+                  <app-vehicle-illustration
+                    [vehicleStyle]="vt.key"
+                    [plateText]="'TYPE-' + vt.key"
+                  ></app-vehicle-illustration>
+                </div>
+                <span>{{ vt.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="manual-meta-grid">
+          <div>
+            <div class="manual-meta-grid__label">Recorded time (IST)</div>
+            <div class="manual-meta-grid__time">{{ nowIso() | istTime }} IST</div>
+          </div>
+          <div>
+            <label for="manualGateSelect" class="manual-meta-grid__label">Gate</label>
+            <select
+              id="manualGateSelect"
+              name="manualGateSelect"
+              [ngModel]="manualGate()"
+              (ngModelChange)="manualGate.set($event)"
+              class="stitch-input"
+            >
+              @for (g of activeGates(); track g.id) {
+                <option [value]="g.id">{{ g.name }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="manualNotesInput" class="manual-meta-grid__label">Note (optional)</label>
+            <input
+              id="manualNotesInput"
+              name="manualNotesInput"
+              type="text"
+              [ngModel]="manualNotes()"
+              (ngModelChange)="manualNotes.set($event)"
+              placeholder="e.g. Mud on plate"
+              class="stitch-input"
+            />
+          </div>
+        </div>
+
+        <div class="manual-form__actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="clearManualForm()">
+            Clear
+          </button>
+          <button
+            type="submit"
+            [disabled]="!manualPlate().trim() || busy()"
+            class="stitch-btn manual-form__submit"
+            [class.stitch-btn--emerald]="manualPlate().trim() && !isExit()"
+            [class.stitch-btn--primary]="!manualPlate().trim() || !!isExit()"
+          >
+            {{ isExit() ? 'Mark Exit' : 'Record Entry' }}
+          </button>
+        </div>
+      </form>
+    </div>
+    }
+  }
+</section>
+
+<!-- Identify Vehicle Modal -->
+@if (identifyTarget(); as x) {
+  <div class="modal-backdrop" (click)="identifyTarget.set(null)">
+    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3>{{ auth.isSecurity() ? 'Enter plate' : 'Identify vehicle — ' + x.id }}</h3>
+          @if (!auth.isSecurity()) {
+            <p>{{ x.gate }} • {{ x.camera }} • IST</p>
+          }
+        </div>
+        <button type="button" class="modal-close" (click)="identifyTarget.set(null)">✕</button>
+      </div>
+      <form (ngSubmit)="submitIdentify()" class="modal-body">
+        <div class="identify-stage">
+          <img *ngIf="x.imageUrl" class="unr-photo" [secureSrc]="x.imageUrl" alt="Vehicle photo" />
+          <app-vehicle-illustration
+            *ngIf="!x.imageUrl"
+            mode="camera"
+            [vehicleStyle]="x.style"
+            [plateText]="x.guess"
+            [distortionReason]="x.reason"
+          ></app-vehicle-illustration>
+        </div>
+
+        @if (!auth.isSecurity()) {
+          <div class="identify-facts">
+            <div class="identify-fact">
+              <span>Captured at</span>
+              <strong>{{ x.time | istDateTime }}</strong>
+            </div>
+            <div class="identify-fact">
+              <span>Why it was not read</span>
+              <strong class="text-warning">{{ x.reason }} @if (x.confidence !== null) {({{ x.confidence }}%)}</strong>
+            </div>
+          </div>
+        }
+
+        <div>
+          <label for="identifyPlate" class="identify-label">Vehicle number</label>
+          <input
+            id="identifyPlate"
+            name="identifyPlate"
+            type="text"
+            required
+            autocomplete="off"
+            [ngModel]="identifyPlateInput()"
+            (ngModelChange)="identifyPlateInput.set($event)"
+            placeholder="e.g. TN 09 AB 5678"
+            class="identify-input font-mono"
+          />
+          @if (!auth.isSecurity()) {
+            <p class="identify-hint">
+              @if (x.direction === 'Entry') {
+                Saving records an Entry at {{ x.gate }} and adds the vehicle to Vehicles Inside.
+              } @else {
+                Saving records an Exit at {{ x.gate }} for a vehicle that is currently inside.
+              }
+            </p>
+          }
+          @if (identifyError()) {
+            <p class="identify-error">{{ identifyError() }}</p>
+          }
+        </div>
+
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="identifyTarget.set(null)">
+            Cancel
+          </button>
+          <button type="submit" class="stitch-btn stitch-btn--primary">
+            Save and record
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Dismiss Confirmation Modal -->
+@if (dismissTarget(); as x) {
+  <div class="modal-backdrop" (click)="dismissTarget.set(null)">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>{{ auth.isSecurity() ? 'Remove?' : 'Dismiss capture' }}</h3>
+      </div>
+      <div class="modal-body">
+        @if (auth.isSecurity()) {
+          <p class="confirm-text confirm-text--strong">Not a vehicle</p>
+        } @else {
+          <p class="confirm-text">
+            Dismiss <strong>{{ x.id }}</strong>? Use this when the capture is not a vehicle or does not need to be recorded.
+          </p>
+        }
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" (click)="dismissTarget.set(null)">Cancel</button>
+          <button type="button" class="stitch-btn stitch-btn--primary" (click)="confirmDismiss()">
+            {{ auth.isSecurity() ? 'Yes, remove' : 'Yes, dismiss' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

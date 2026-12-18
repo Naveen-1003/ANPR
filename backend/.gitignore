@@ -1,0 +1,6 @@
+bin/
+obj/
+logs/
+# local developer settings (contain the local DB password)
+**/appsettings.Development.json
+!**/appsettings.Development.example.json
