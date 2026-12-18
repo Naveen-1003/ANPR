@@ -31,7 +31,6 @@
       @for (v of vehicles(); track v.id) {
         <div
           class="sec-veh-card"
-          [class.sec-veh-card--long]="v.isLongStay"
           (click)="openVehicleDetail(v)"
         >
           <div class="sec-veh-card__art">
@@ -48,7 +47,7 @@
               <lucide-icon [img]="icons.Clock" [size]="16"></lucide-icon>
               <span>{{ v.enteredAt | istTime }}</span>
             </span>
-            <span class="sec-veh-card__dur" [class.sec-veh-card__dur--long]="v.isLongStay">
+            <span class="sec-veh-card__dur">
               {{ v.minutesInside | minutes }}
             </span>
           </div>
@@ -74,15 +73,8 @@
     <div>
       <h1 class="veh-page__title">Vehicles Inside</h1>
       <p class="veh-page__subtitle">
-        Track parked campus vehicles and long-stay alerts.
+        Track the vehicles currently parked on campus.
       </p>
-    </div>
-
-    <div class="veh-page__header-actions">
-      <button type="button" class="stitch-btn stitch-btn--primary" (click)="exportInsideCsv()">
-        <lucide-icon [img]="icons.Download" [size]="15"></lucide-icon>
-        <span>Export</span>
-      </button>
     </div>
   </div>
 
@@ -98,13 +90,6 @@
       label="Average time inside"
       [value]="summary().averageMinutes | minutes"
       subtitle="Calculated in IST"
-    ></app-stat-card>
-
-    <app-stat-card
-      label="Vehicles with Long stay"
-      [value]="summary().longStay"
-      [subtitle]="'Over ' + store.systemSettings().longStayHours + ' hours inside limit'"
-      valueHighlight="warning"
     ></app-stat-card>
   </div>
 
@@ -135,8 +120,8 @@
       >
         <option value="All">All</option>
         <option value="Under 1 hour">Under 1 hour</option>
-        <option value="1 to 10 hours">1 to 10 hours</option>
-        <option value="Over 10 hours">Over 10 hours</option>
+        <option value="1 to 4 hours">1 to 4 hours</option>
+        <option value="Over 4 hours">Over 4 hours</option>
       </select>
     </div>
 
@@ -168,7 +153,6 @@
       @for (v of vehicles(); track v.id) {
         <div
           class="stitch-card veh-card"
-          [class.veh-card--long]="v.isLongStay"
           (click)="openVehicleDetail(v)"
         >
           <div class="veh-card__stage">
@@ -185,9 +169,7 @@
                 {{ store.getVehicleTypeLabel(v.vehicleStyle) }} · {{ v.entryGate }}
               </div>
             </div>
-            <span class="pill" [class.pill--warning]="v.isLongStay" [class.pill--entry]="!v.isLongStay">
-              {{ v.isLongStay ? 'Long stay' : 'Inside' }}
-            </span>
+            <span class="pill pill--entry">Inside</span>
           </div>
 
           <div class="veh-card__kv-list">
@@ -197,9 +179,7 @@
             </div>
             <div class="veh-card__kv">
               <span>Hours inside</span>
-              <strong [class.text-warning]="v.isLongStay">
-                {{ v.minutesInside | minutes }}
-              </strong>
+              <strong>{{ v.minutesInside | minutes }}</strong>
             </div>
             <div class="veh-card__kv">
               <span>Entry camera</span>
@@ -274,9 +254,7 @@
                 <td>{{ v.entryCamera }}</td>
                 <td class="veh-table__dur">{{ v.minutesInside | minutes }}</td>
                 <td>
-                  <span class="pill" [class.pill--warning]="v.isLongStay" [class.pill--entry]="!v.isLongStay">
-                    {{ v.isLongStay ? 'Long stay' : 'Inside' }}
-                  </span>
+                  <span class="pill pill--entry">Inside</span>
                 </td>
                 <td class="text-right" (click)="$event.stopPropagation()">
                   @if (auth.isAdmin()) {

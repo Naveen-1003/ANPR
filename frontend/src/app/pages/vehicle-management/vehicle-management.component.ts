@@ -24,13 +24,13 @@ import { VehicleIllustrationComponent } from '../../components/vehicle-illustrat
 import { IstDatePipe, IstDateTimePipe, IstTimePipe, MinutesPipe } from '../../shared/ist.pipes';
 import { formatIstDateTime, formatIstTime, istDateKey } from '../../shared/ist';
 
-type TimeFilter = 'All' | 'Under 1 hour' | '1 to 10 hours' | 'Over 10 hours';
+type TimeFilter = 'All' | 'Under 1 hour' | '1 to 4 hours' | 'Over 4 hours';
 
 const BAND_OF: Record<TimeFilter, InsideBand> = {
   All: 'all',
   'Under 1 hour': 'under1h',
-  '1 to 10 hours': '1to10h',
-  'Over 10 hours': 'over10h',
+  '1 to 4 hours': '1to4h',
+  'Over 4 hours': 'over4h',
 };
 
 const MONTH_NAMES = [
@@ -73,7 +73,7 @@ export class VehicleManagementComponent {
   // server data
   readonly vehicles = signal<VehicleInside[]>([]);
   readonly total = signal<number>(0);
-  readonly summary = signal<InsideSummary>({ total: 0, longStay: 0, averageMinutes: 0 });
+  readonly summary = signal<InsideSummary>({ total: 0, averageMinutes: 0 });
   readonly loading = signal<boolean>(false);
   readonly loadError = signal<string>('');
 
@@ -191,23 +191,6 @@ export class VehicleManagementComponent {
     this.appliedSearch.set('');
     this.timeFilter.set('All');
     this.page.set(1);
-  }
-
-  /** Small CSV of the vehicles on the current page (the full history export lives in Entry / Exit History). */
-  exportInsideCsv(): void {
-    const hour12 = this.store.systemSettings().timeFormat !== '24-hour';
-    const esc = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
-    const rows = [['Vehicle number', 'Entered at (IST)', 'Entry gate', 'Entry camera', 'Minutes inside', 'Long stay']];
-    for (const v of this.vehicles()) {
-      rows.push([v.vehicleNumber, formatIstDateTime(v.enteredAt, hour12), v.entryGate, v.entryCamera, String(v.minutesInside), v.isLongStay ? 'Yes' : 'No']);
-    }
-    const csv = rows.map((r) => r.map(esc).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `vehicles-inside-${istDateKey()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   // ---- detail modal + calendar

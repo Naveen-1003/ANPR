@@ -335,10 +335,6 @@ namespace NoPlate.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
-                    b.Property<int>("LongStayHours")
-                        .HasColumnType("integer")
-                        .HasColumnName("long_stay_hours");
-
                     b.Property<int>("OcrConfidenceThreshold")
                         .HasColumnType("integer")
                         .HasColumnName("ocr_confidence_threshold");

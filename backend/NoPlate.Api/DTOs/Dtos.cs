@@ -40,8 +40,8 @@ public record LiveEventDto(long Id, string VehicleNumber, DateTime Time, string 
     decimal? Confidence, string Status, string Reason, string VehicleStyle, string? ImageUrl);
 
 public record VehicleInsideDto(long Id, string VehicleNumber, DateTime EnteredAt, string EntryGate, string EntryCamera,
-    int MinutesInside, bool ManualEntry, string VehicleStyle, string? ImageUrl, bool IsLongStay);
-public record InsideSummary(int Total, int LongStay, int AverageMinutes);
+    int MinutesInside, bool ManualEntry, string VehicleStyle, string? ImageUrl);
+public record InsideSummary(int Total, int AverageMinutes);
 public record InsideListResponse(IReadOnlyList<VehicleInsideDto> Items, int Total, int Page, int PageSize, InsideSummary Summary);
 
 public record ScanLogDto(long Id, string RecordId, string VehicleNumber, DateTime? EnteredAt, DateTime? LeftAt,
@@ -52,7 +52,7 @@ public record UpdateScanLogRequest([Required, StringLength(20)] string VehicleNu
 public record NameCount(string Name, int Count);
 public record DurationBand(string Key, string Label, int Count, int Percent);
 public record DailyCount(string Date, int Entries, int Exits);
-public record HistoryAnalyticsDto(int Total, int UniqueVehicles, int AverageMinutes, int StillInside, int OverstayCount,
+public record HistoryAnalyticsDto(int Total, int UniqueVehicles, int AverageMinutes, int StillInside,
     int? PeakHour, int PeakHourCount, int[] HoursHistogram, IReadOnlyList<DurationBand> DurationBands,
     int ManualCount, int AutoPercent, IReadOnlyList<NameCount> TopPlates, IReadOnlyList<DailyCount> Daily);
 public record CalendarDay(string Date, int Entries, int Exits);
@@ -77,14 +77,13 @@ public record MovementResult(string Movement, string VehicleNumber, long Session
 // ============================ dashboard / settings / log ============================
 public record ChartData(IReadOnlyList<string> Labels, IReadOnlyList<int> Entries, IReadOnlyList<int> Exits);
 public record RecentMovement(string VehicleNumber, DateTime Time, string Gate);
-public record DashboardDto(string Range, int TotalEntries, int TotalExits, int InsideCount, int LongStayCount, int CamerasOnline,
-    int CamerasTotal, int PendingUnclear, int LongStayHours, ChartData Chart,
+public record DashboardDto(string Range, int TotalEntries, int TotalExits, int InsideCount, int CamerasOnline,
+    int CamerasTotal, int PendingUnclear, ChartData Chart,
     IReadOnlyList<RecentMovement> RecentEntries, IReadOnlyList<RecentMovement> RecentExits);
 
 public record SettingsDto(
     [Range(1, 100)] int OcrConfidenceThreshold,
     [Range(1, 3600)] int RepeatWindowSeconds,
-    [Range(1, 720)] int LongStayHours,
     [Range(1, 3650)] int PhotoRetentionDays,
     string TimeFormat);
 

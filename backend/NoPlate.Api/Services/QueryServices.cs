@@ -122,7 +122,6 @@ public class HistoryService(AppDbContext db, ISettingsService settingsSvc, IActi
     public async Task<HistoryAnalyticsDto> AnalyticsAsync(HistoryQuery q, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var settings = await settingsSvc.GetAsync(ct);
         var rows = Apply(db.VehicleSessions.AsNoTracking(), q);
 
         var total = await rows.CountAsync(ct);
@@ -131,14 +130,9 @@ public class HistoryService(AppDbContext db, ISettingsService settingsSvc, IActi
         var manual = await rows.CountAsync(x => x.IsManual, ct);
         var avg = total == 0 ? 0 : (int)Math.Round(await rows.Where(x => x.DurationMinutes != null).Select(x => (double?)x.DurationMinutes).AverageAsync(ct) ?? 0);
 
-        var limit = settings.LongStayHours * 60;
-        // a visit counts as long when it was closed after the limit, or is still inside beyond it
-        var overstayCutoff = now.AddMinutes(-limit);
-        var overstay = await rows.CountAsync(x => (x.DurationMinutes != null && x.DurationMinutes > limit) ||
-                                                  (x.DurationMinutes == null && x.EnteredAt != null && x.EnteredAt < overstayCutoff), ct);
         var quick = await rows.CountAsync(x => x.DurationMinutes != null && x.DurationMinutes < 60, ct);
         var half = await rows.CountAsync(x => x.DurationMinutes >= 60 && x.DurationMinutes < 240, ct);
-        var full = await rows.CountAsync(x => x.DurationMinutes >= 240 && x.DurationMinutes <= limit, ct);
+        var full = await rows.CountAsync(x => x.DurationMinutes >= 240, ct);
         int Pct(int n) => total == 0 ? 0 : (int)Math.Round(100.0 * n / total);
 
         var hourGroups = await rows.Where(x => x.EnteredAt != null)
@@ -157,11 +151,10 @@ public class HistoryService(AppDbContext db, ISettingsService settingsSvc, IActi
         var days = entries.Select(e => e.D).Union(exits.Select(e => e.D)).OrderBy(d => d)
             .Select(d => new DailyCount(d.ToString("yyyy-MM-dd"), entries.FirstOrDefault(e => e.D == d)?.N ?? 0, exits.FirstOrDefault(e => e.D == d)?.N ?? 0)).ToList();
 
-        return new HistoryAnalyticsDto(total, unique, avg, stillInside, overstay, peak?.Hour, peak?.N ?? 0, hist,
+        return new HistoryAnalyticsDto(total, unique, avg, stillInside, peak?.Hour, peak?.N ?? 0, hist,
             [new("quick", "Quick drop-off (< 1 hr)", quick, Pct(quick)),
              new("half", "Half-day (1 – 4 hrs)", half, Pct(half)),
-             new("full", $"Full college day (4 – {settings.LongStayHours} hrs)", full, Pct(full)),
-             new("long", $"Long stay / Overnight (> {settings.LongStayHours} hrs)", overstay, Pct(overstay))],
+             new("full", "Full college day (4+ hrs)", full, Pct(full))],
             manual, total == 0 ? 100 : (int)Math.Round(100.0 * (total - manual) / total),
             top.Select(t => new NameCount(t.Name, t.N)).ToList(), days);
     }

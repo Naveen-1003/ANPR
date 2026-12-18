@@ -26,7 +26,6 @@ const REFRESH_MS = 30_000; // how often the cached data is refreshed in the back
 const DEFAULT_SETTINGS: SystemSettings = {
   ocrConfidenceThreshold: 80,
   repeatWindowSeconds: 30,
-  longStayHours: 10,
   photoRetentionDays: 90,
   timeFormat: '12-hour',
 };

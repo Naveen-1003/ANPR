@@ -2,8 +2,8 @@ import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { Download, LucideAngularModule, RotateCcw, Save, UserPlus } from 'lucide-angular';
-import { ActivityLogEntry, AppUser } from '../../models';
+import { Download, LucideAngularModule, RotateCcw, Save, Upload, UserPlus } from 'lucide-angular';
+import { ActivityLogEntry, AppUser, BackupImportResult } from '../../models';
 import { AnprApiService } from '../../services/anpr-api.service';
 import { AuthService } from '../../services/auth.service';
 import { AppStore, apiErrorMessage } from '../../services/app-store.service';
@@ -32,7 +32,6 @@ export class SettingsComponent {
   // System settings draft bound to inputs
   ocrConfidence = this.store.systemSettings().ocrConfidenceThreshold;
   repeatWindow = this.store.systemSettings().repeatWindowSeconds;
-  longStayHours = this.store.systemSettings().longStayHours;
   photoRetention = this.store.systemSettings().photoRetentionDays;
   timeFormat: '12-hour' | '24-hour' = this.store.systemSettings().timeFormat;
 
@@ -66,7 +65,14 @@ export class SettingsComponent {
   readonly deleteTarget = signal<AppUser | null>(null);
   readonly deleteBusy = signal<boolean>(false);
 
-  readonly icons = { Save, RotateCcw, Download, UserPlus };
+  // Backup & restore
+  readonly backupBusy = signal<boolean>(false);
+  readonly importFile = signal<File | null>(null);
+  readonly importBusy = signal<boolean>(false);
+  readonly importResult = signal<BackupImportResult | null>(null);
+  readonly importError = signal<string>('');
+
+  readonly icons = { Save, RotateCcw, Download, UserPlus, Upload };
 
   get auditTotalPages(): number {
     return Math.max(1, Math.ceil(this.auditTotal() / this.auditPageSize));
@@ -84,7 +90,6 @@ export class SettingsComponent {
       const s = this.store.systemSettings();
       this.ocrConfidence = s.ocrConfidenceThreshold;
       this.repeatWindow = s.repeatWindowSeconds;
-      this.longStayHours = s.longStayHours;
       this.photoRetention = s.photoRetentionDays;
       this.timeFormat = s.timeFormat;
     });
@@ -174,6 +179,73 @@ export class SettingsComponent {
     }
   }
 
+  /** Take backup: ask for a one-time link, then let the browser download the (large, streamed) csv itself. */
+  async takeBackup(): Promise<void> {
+    if (this.backupBusy()) return;
+    this.backupBusy.set(true);
+    try {
+      const { url } = await firstValueFrom(this.api.getBackupTicket());
+      const a = document.createElement('a');
+      a.href = url;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      this.store.showToast('Backup is downloading. Large backups with photos can take a while.');
+    } catch (err) {
+      this.store.showError(err);
+    } finally {
+      setTimeout(() => this.backupBusy.set(false), 2500);
+    }
+  }
+
+  onBackupFileChosen(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+    this.importResult.set(null);
+    this.importError.set('');
+    this.importFile.set(file);
+  }
+
+  cancelImport(): void {
+    if (this.importBusy()) return;
+    this.importFile.set(null);
+  }
+
+  async confirmImport(): Promise<void> {
+    const file = this.importFile();
+    if (!file || this.importBusy() || !this.auth.isAdmin()) return;
+    this.importBusy.set(true);
+    this.importError.set('');
+    try {
+      const res = await firstValueFrom(this.api.importBackup(file));
+      this.importResult.set(res);
+      this.importFile.set(null);
+      this.store.showToast(`Backup imported: ${res.totalImported} record(s) added, ${res.totalSkipped} already present`);
+      await this.store.refreshAll();
+      this.loadAuditCount();
+      if (this.activeTab() === 'users') this.loadUsers();
+    } catch (err) {
+      this.importError.set(apiErrorMessage(err, 'The backup could not be imported.'));
+      this.importFile.set(null);
+    } finally {
+      this.importBusy.set(false);
+    }
+  }
+
+  formatBytes(n: number): string {
+    if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+    if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
+  tableLabel(t: string): string {
+    return ({ system_settings: 'Settings', users: 'Users', gates: 'Gates', cameras: 'Cameras', vehicle_images: 'Photos',
+      scan_events: 'Camera reads', vehicle_sessions: 'Entry / exit records', activity_logs: 'Activity log' } as Record<string, string>)[t] ?? t;
+  }
+
   isSelf(u: AppUser): boolean { return u.username === this.auth.currentUser()?.username; }
 
   openChangePassword(u: AppUser): void {
@@ -235,7 +307,6 @@ export class SettingsComponent {
         this.api.updateSettings({
           ocrConfidenceThreshold: Number(this.ocrConfidence) || 80,
           repeatWindowSeconds: Number(this.repeatWindow) || 30,
-          longStayHours: Number(this.longStayHours) || 10,
           photoRetentionDays: Number(this.photoRetention) || 90,
           timeFormat: this.timeFormat,
         })

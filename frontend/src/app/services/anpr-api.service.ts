@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   ActivityLogEntry,
   AppUser,
+  BackupImportResult,
   CalendarDay,
   CameraConfig,
   CameraRequest,
@@ -13,8 +14,6 @@ import {
   GateRequest,
   HistoryAnalytics,
   HistoryQuery,
-  ImportResult,
-  ImportRow,
   InsideListResponse,
   InsideQuery,
   LiveScanEvent,
@@ -102,7 +101,6 @@ export class AnprApiService {
   exportHistoryCsv(q: HistoryQuery = {}): Observable<Blob> {
     return this.http.get(this.u('/history/export'), { params: toParams({ ...q, page: undefined, pageSize: undefined }), responseType: 'blob' });
   }
-  importHistory(records: ImportRow[]): Observable<ImportResult> { return this.http.post<ImportResult>(this.u('/history/import'), { records }); }
   updateHistoryRecord(id: number, body: { vehicleNumber: string; status: string; notes?: string }): Observable<ScanLog> {
     return this.http.put<ScanLog>(this.u(`/history/${id}`), body);
   }
@@ -138,6 +136,13 @@ export class AnprApiService {
   createUser(body: { username: string; displayName: string; password: string; role: 'Admin' | 'Security' }): Observable<AppUser> { return this.http.post<AppUser>(this.u('/users'), body); }
   resetUserPassword(id: number, newPassword: string): Observable<void> { return this.http.post<void>(this.u(`/users/${id}/reset-password`), { newPassword }); }
   deleteUser(id: number): Observable<void> { return this.http.delete<void>(this.u(`/users/${id}`)); }
+
+  // ---- backup / restore (Admin)
+  /** One-time download link for the full backup csv (the browser then downloads it directly, streamed). */
+  getBackupTicket(): Observable<{ url: string }> { return this.http.post<{ url: string }>(this.u('/backup/ticket'), {}); }
+  importBackup(file: File): Observable<BackupImportResult> {
+    return this.http.post<BackupImportResult>(this.u('/backup/import'), file, { headers: { 'Content-Type': 'text/csv' } });
+  }
 
   // ---- misc
   health(): Observable<{ status: string }> { return this.http.get<{ status: string }>('/health'); }

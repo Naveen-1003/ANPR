@@ -73,11 +73,6 @@ export class OverviewComponent implements AfterViewInit, OnDestroy {
       : `${s.camerasTotal - s.camerasOnline} camera offline`;
   });
 
-  readonly insideSub = computed(() => {
-    const s = this.summary();
-    return s ? `${s.longStayCount} marked Long stay (>${s.longStayHours} hrs)` : '';
-  });
-
   readonly recentEntries = computed(() => this.summary()?.recentEntries ?? []);
   readonly recentExits = computed(() => this.summary()?.recentExits ?? []);
 

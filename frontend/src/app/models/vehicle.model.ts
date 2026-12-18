@@ -37,12 +37,10 @@ export interface VehicleInside {
   manualEntry: boolean;
   vehicleStyle: VehicleStyle;
   imageUrl: string | null;
-  isLongStay: boolean;
 }
 
 export interface InsideSummary {
   total: number;
-  longStay: number;
   averageMinutes: number;
 }
 
@@ -50,7 +48,7 @@ export interface InsideListResponse extends PagedResult<VehicleInside> {
   summary: InsideSummary;
 }
 
-export type InsideBand = 'all' | 'under1h' | '1to10h' | 'over10h';
+export type InsideBand = 'all' | 'under1h' | '1to4h' | 'over4h';
 
 export interface InsideQuery {
   search?: string;

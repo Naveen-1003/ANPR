@@ -6,7 +6,6 @@ public class SystemSettings
     public int Id { get; set; } = 1;
     public int OcrConfidenceThreshold { get; set; } = 80;
     public int RepeatWindowSeconds { get; set; } = 30;
-    public int LongStayHours { get; set; } = 10;
     public int PhotoRetentionDays { get; set; } = 90;
     public string TimeFormat { get; set; } = "12-hour";
 }

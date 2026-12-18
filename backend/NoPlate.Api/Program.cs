@@ -43,6 +43,8 @@ builder.Services.AddScoped<IInsideService, InsideService>();
 builder.Services.AddScoped<IUnclearService, UnclearService>();
 builder.Services.AddScoped<ILiveService, LiveService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IBackupService, BackupService>();
+builder.Services.AddSingleton<BackupTicketStore>();
 builder.Services.AddSingleton<ITokenService, TokenService>();
 builder.Services.AddSingleton<ILiveNotifier, LiveNotifier>();
 builder.Services.AddHostedService<ImageRetentionService>();

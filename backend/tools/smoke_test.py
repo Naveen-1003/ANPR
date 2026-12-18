@@ -134,7 +134,7 @@ s, r = call("POST", f"/api/v1/vehicles/inside/{iid}/exit", token=S); check("exit
 s, _ = call("POST", f"/api/v1/vehicles/inside/{iid}/exit", token=S); check("exit twice -> 404", s == 404, s)
 
 # ---------------------------------------------------------------- server-side filtering / paging
-s, r = call("GET", "/api/v1/vehicles/inside?band=over10h", token=S); check("inside band filter", s == 200 and all(i["isLongStay"] for i in r["items"]) and r["summary"]["total"] >= 10, (s, r["summary"]))
+s, r = call("GET", "/api/v1/vehicles/inside?band=over4h", token=S); check("inside band filter", s == 200 and all(i["minutesInside"] >= 240 for i in r["items"]) and r["summary"]["total"] >= 10, (s, r["summary"]))
 s, r = call("GET", "/api/v1/history?page=1&pageSize=10", token=S); check("history paged (10 of many)", s == 200 and len(r["items"]) == 10 and r["total"] > 100, (s, r["total"] if s == 200 else r))
 s, r = call("GET", "/api/v1/history?search=99ZZ&sortBy=enteredAt&sortDir=desc", token=S); check("history search by plate", s == 200 and r["total"] >= 4 and all("99 ZZ" in i["vehicleNumber"] for i in r["items"]), (s, r))
 s, r = call("GET", "/api/v1/history?status=Still%20inside&pageSize=5", token=S); check("history status filter", s == 200 and all(i["status"] == "Still inside" for i in r["items"]), (s, r))
@@ -154,11 +154,21 @@ check("csv import (1 ok, 1 rejected)", s == 200 and r["imported"] == 1 and r["sk
 s, r = call("GET", "/api/v1/live/events?limit=5", token=S); check("live events", s == 200 and 0 < len(r) <= 5, (s, r))
 s, r = call("GET", "/api/v1/dashboard/summary?range=7d", token=A); check("dashboard 7d", s == 200 and len(r["chart"]["labels"]) == 7 and r["insideCount"] >= 1, (s, r))
 s, r = call("GET", "/api/v1/dashboard/summary?range=today", token=A); check("dashboard today", s == 200 and r["totalEntries"] >= 1, (s, r))
-s, r = call("GET", "/api/v1/settings", token=S); check("settings readable by security", s == 200 and r["longStayHours"] == 10, (s, r))
+s, r = call("GET", "/api/v1/settings", token=S); check("settings readable by security", s == 200 and "longStayHours" not in r and r["photoRetentionDays"] == 90, (s, r))
 s, _ = call("PUT", "/api/v1/settings", r, token=S); check("settings update is admin only (403)", s == 403, s)
 s, r2 = call("PUT", "/api/v1/settings", {**r, "repeatWindowSeconds": 31}, token=A); check("admin updates settings", s == 200 and r2["repeatWindowSeconds"] == 31, (s, r2))
 call("PUT", "/api/v1/settings", r, token=A)
 s, r = call("GET", "/api/v1/activity-log?pageSize=5", token=A); check("audit log", s == 200 and r["total"] > 5, (s, r))
+# ---- backup / restore
+s, _ = call("POST", "/api/v1/backup/ticket", {}, token=S); check("backup ticket is admin only (403)", s == 403, s)
+s, r = call("POST", "/api/v1/backup/ticket", {}, token=A); check("backup ticket", s == 200 and "ticket=" in r["url"], (s, r))
+s, csv = call("GET", r["url"], raw=True); check("backup download", s == 200 and csv.startswith(b"table,data") and b"\r\nend," in csv, s)
+s, _ = call("GET", r["url"]); check("backup ticket is single use (401)", s == 401, s)
+s, res = call("POST", "/api/v1/backup/import", csv, token=A); check("backup re-import skips existing", s == 200 and res["totalSkipped"] > 0 and all(t["imported"] == 0 for t in res["tables"] if t["table"] not in ("system_settings", "activity_logs")), (s, res))
+s, res = call("POST", "/api/v1/backup/import", csv[:len(csv) // 2], token=A); check("truncated backup rejected (400)", s == 400, (s, res))
+s, res = call("POST", "/api/v1/backup/import", b"hello,world", token=A); check("non-backup file rejected (400)", s == 400, (s, res))
+s, res = call("POST", "/api/v1/backup/import", csv, token=S); check("backup import is admin only (403)", s == 403, s)
+
 s, _ = call("GET", "/health"); check("health", s == 200, s)
 
 print("\nALL PASSED" if fails == 0 else f"\n{fails} CHECK(S) FAILED")

@@ -50,7 +50,6 @@ export interface HistoryAnalytics {
   uniqueVehicles: number;
   averageMinutes: number;
   stillInside: number;
-  overstayCount: number;
   peakHour: number | null;
   peakHourCount: number;
   hoursHistogram: number[]; // 24 values, IST hours
@@ -125,7 +124,6 @@ export interface ActivityLogEntry {
 export interface SystemSettings {
   ocrConfidenceThreshold: number;
   repeatWindowSeconds: number;
-  longStayHours: number;
   photoRetentionDays: number;
   timeFormat: '12-hour' | '24-hour';
 }
@@ -141,11 +139,9 @@ export interface DashboardSummary {
   totalEntries: number;
   totalExits: number;
   insideCount: number;
-  longStayCount: number;
   camerasOnline: number;
   camerasTotal: number;
   pendingUnclear: number;
-  longStayHours: number;
   chart: { labels: string[]; entries: number[]; exits: number[] };
   recentEntries: Array<{ vehicleNumber: string; time: string; gate: string }>;
   recentExits: Array<{ vehicleNumber: string; time: string; gate: string }>;

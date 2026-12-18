@@ -103,13 +103,6 @@
         <span>Visualise</span>
       </button>
 
-      @if (auth.isAdmin()) {
-        <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showImportModal.set(true)">
-          <lucide-icon [img]="icons.Upload" [size]="15"></lucide-icon>
-          <span>Import CSV</span>
-        </button>
-      }
-
       <button type="button" class="stitch-btn stitch-btn--primary" (click)="showExportModal.set(true)">
         <lucide-icon [img]="icons.Download" [size]="15"></lucide-icon>
         <span>Export</span>
@@ -267,9 +260,9 @@
           <div class="vis-kpi__sub">{{ a.peakHourCount > 0 ? a.peakHourCount + ' vehicle arrival(s)' : 'No arrivals' }}</div>
         </div>
         <div class="vis-kpi">
-          <div class="vis-kpi__label">Still inside / Overstay</div>
+          <div class="vis-kpi__label">Still inside</div>
           <div class="vis-kpi__val vis-kpi__val--success">{{ a.stillInside }}</div>
-          <div class="vis-kpi__sub vis-kpi__sub--warn">{{ a.overstayCount }} over 10 hours</div>
+          <div class="vis-kpi__sub">Currently on campus</div>
         </div>
       </div>
 
@@ -663,46 +656,6 @@
             <span>All 16 columns for current filter</span>
           </button>
         </div>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Import CSV Modal -->
-@if (showImportModal()) {
-  <div class="modal-backdrop" (click)="closeImport()">
-    <div class="modal-panel modal-panel--md" (click)="$event.stopPropagation()">
-      <div class="modal-head">
-        <div>
-          <h3>Import Entry / Exit CSV</h3>
-          <p>Upload a 16-column exported history CSV file</p>
-        </div>
-        <button type="button" class="modal-close" (click)="closeImport()">✕</button>
-      </div>
-      <div class="modal-body">
-        <label class="import-drop">
-          <input type="file" accept=".csv,text/csv" (change)="onCsvFileSelected($event)" hidden />
-          <lucide-icon [img]="icons.Upload" [size]="24"></lucide-icon>
-          <strong>Click to choose a CSV file</strong>
-          <span>Supports the 16-column Entry / Exit History schema</span>
-        </label>
-
-        @if (importedPreview().length > 0) {
-          <div class="import-summary">
-            <span>Loaded <strong>{{ importedFileName() }}</strong> ({{ importedPreview().length }} records)</span>
-            <button type="button" class="stitch-btn stitch-btn--primary" [disabled]="busy()" (click)="commitCsvImport()">
-              {{ busy() ? 'Importing...' : 'Import into History' }}
-            </button>
-          </div>
-        }
-        @if (importResult(); as res) {
-          <div class="import-summary" style="flex-direction:column; align-items:flex-start;">
-            <span><strong>{{ res.imported }}</strong> imported, <strong>{{ res.skipped }}</strong> skipped</span>
-            @for (e of res.errors.slice(0, 5); track $index) {
-              <span style="font-size:12px;">{{ e }}</span>
-            }
-          </div>
-        }
       </div>
     </div>
   </div>

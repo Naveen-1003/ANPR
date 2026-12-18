@@ -11,7 +11,7 @@ namespace NoPlate.Api.Services;
 public class InsideQuery
 {
     public string? Search { get; set; }
-    public string? Band { get; set; }        // all | under1h | 1to10h | over10h  (the 10 h limit is the Long-stay setting)
+    public string? Band { get; set; }        // all | under1h | 1to4h | over4h
     public string? GateId { get; set; }
     public string? SortBy { get; set; }      // minutes (default, longest first) | vehicleNumber | enteredAt
     public string? SortDir { get; set; }
@@ -26,14 +26,12 @@ public class InsideService(AppDbContext db, ISettingsService settingsSvc, IActiv
     public async Task<InsideListResponse> ListAsync(InsideQuery q, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var settings = await settingsSvc.GetAsync(ct);
-        var limitCutoff = now.AddHours(-settings.LongStayHours);
         var oneHour = now.AddHours(-1);
+        var fourHours = now.AddHours(-4);
 
         var all = db.VehicleSessions.AsNoTracking().Where(s => s.Status == SessionStatus.StillInside && s.EnteredAt != null);
         // summary over everything inside (not affected by the filters)
         var total = await all.CountAsync(ct);
-        var longStay = await all.CountAsync(s => s.EnteredAt < limitCutoff, ct);
         var avg = total == 0 ? 0 : (int)Math.Round(await all.Select(s => (double)(now - s.EnteredAt!.Value).TotalMinutes).AverageAsync(ct));
 
         var f = all;
@@ -43,8 +41,8 @@ public class InsideService(AppDbContext db, ISettingsService settingsSvc, IActiv
         f = (q.Band ?? "all").ToLowerInvariant() switch
         {
             "under1h" => f.Where(s => s.EnteredAt > oneHour),
-            "1to10h" => f.Where(s => s.EnteredAt <= oneHour && s.EnteredAt >= limitCutoff),
-            "over10h" => f.Where(s => s.EnteredAt < limitCutoff),
+            "1to4h" => f.Where(s => s.EnteredAt <= oneHour && s.EnteredAt >= fourHours),
+            "over4h" => f.Where(s => s.EnteredAt < fourHours),
             _ => f
         };
 
@@ -63,9 +61,9 @@ public class InsideService(AppDbContext db, ISettingsService settingsSvc, IActiv
         {
             var mins = Mapping.Minutes(s.EnteredAt!.Value, now);
             return new VehicleInsideDto(s.Id, s.PlateNumber, s.EnteredAt!.Value, s.EntryGateName, s.EntryCameraName, mins, s.IsManual,
-                s.VehicleStyle, Mapping.ImageUrl(s.EntryImageId), mins > settings.LongStayHours * 60);
+                s.VehicleStyle, Mapping.ImageUrl(s.EntryImageId));
         }).ToList();
-        return new InsideListResponse(items, matched, page, size, new InsideSummary(total, longStay, avg));
+        return new InsideListResponse(items, matched, page, size, new InsideSummary(total, avg));
     }
 
     public async Task DeleteAsync(long id, CancellationToken ct)
@@ -149,7 +147,6 @@ public class DashboardService(AppDbContext db, ISettingsService settingsSvc) : I
     public async Task<DashboardDto> GetAsync(string range, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var settings = await settingsSvc.GetAsync(ct);
         var r = (range ?? "today").ToLowerInvariant();
         var todayStart = TimeHelper.IstDayStartUtc(now);
         var days = r switch { "7d" => 7, "30d" => 30, _ => 1 };
@@ -190,8 +187,6 @@ public class DashboardService(AppDbContext db, ISettingsService settingsSvc) : I
 
         var inside = sessions.Where(s => s.Status == SessionStatus.StillInside);
         var insideCount = await inside.CountAsync(ct);
-        var cutoff = now.AddHours(-settings.LongStayHours);
-        var longStay = await inside.CountAsync(s => s.EnteredAt < cutoff, ct);
         var camTotal = await db.Cameras.CountAsync(ct);
         var camOnline = await db.Cameras.CountAsync(c => c.Status == CameraStatus.Online, ct);
         var pending = await db.ScanEvents.CountAsync(e => e.State == RecognitionState.Unrecognized && e.ReviewStatus == ReviewStatus.Pending, ct);
@@ -201,7 +196,7 @@ public class DashboardService(AppDbContext db, ISettingsService settingsSvc) : I
         var recentOut = await sessions.Where(s => s.LeftAt != null).OrderByDescending(s => s.LeftAt).Take(10)
             .Select(s => new RecentMovement(s.PlateNumber, s.LeftAt!.Value, s.ExitGateName)).ToListAsync(ct);
 
-        return new DashboardDto(r, totalEntries, totalExits, insideCount, longStay, camOnline, camTotal, pending, settings.LongStayHours,
+        return new DashboardDto(r, totalEntries, totalExits, insideCount, camOnline, camTotal, pending,
             new ChartData(labels, entries, exits), recentIn, recentOut);
     }
 }

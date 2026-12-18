@@ -43,8 +43,7 @@
     <app-stat-card
       label="Currently Inside"
       [value]="insideNow()"
-      [subtitle]="insideSub()"
-      subtitleHighlight="warning"
+      subtitle="Vehicles on campus right now"
       badgeText="Inside"
       tone="neutral"
     ></app-stat-card>
@@ -100,7 +99,7 @@
       </span>
       <span class="overview__quick-text">
         <strong>Vehicles Inside ({{ store.insideCount() }})</strong>
-        <span>Inspect parked vehicles &amp; long-stay status</span>
+        <span>Inspect vehicles currently parked on campus</span>
       </span>
       <lucide-icon [img]="icons.ArrowRight" [size]="16" class="overview__quick-arrow"></lucide-icon>
     </a>

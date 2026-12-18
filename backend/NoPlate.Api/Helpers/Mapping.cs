@@ -66,5 +66,5 @@ public static class Mapping
 
     public static UserDto ToDto(this User u) => new(u.Id, u.Username, u.DisplayName, u.Role.ToString().ToLowerInvariant(), u.IsActive, u.LastLoginAt);
 
-    public static SettingsDto ToDto(this SystemSettings s) => new(s.OcrConfidenceThreshold, s.RepeatWindowSeconds, s.LongStayHours, s.PhotoRetentionDays, s.TimeFormat);
+    public static SettingsDto ToDto(this SystemSettings s) => new(s.OcrConfidenceThreshold, s.RepeatWindowSeconds, s.PhotoRetentionDays, s.TimeFormat);
 }

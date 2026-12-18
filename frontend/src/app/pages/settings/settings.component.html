@@ -107,6 +107,52 @@
               }
             </div>
           </div>
+
+          @if (auth.isAdmin()) {
+            <!-- Backup & restore -->
+            <div class="backup">
+              <div class="backup__head">
+                <h3>Backup &amp; restore</h3>
+                <p>Keep a copy of everything in the database: entry/exit records, camera reads, photos, gates, cameras, users and settings.</p>
+              </div>
+              <div class="backup__grid">
+                <div class="backup__card">
+                  <strong>Take backup</strong>
+                  <p>Downloads one CSV file with all data and photos. It also contains sign-in details (password hashes), so store it safely.</p>
+                  <button type="button" class="stitch-btn stitch-btn--primary" [disabled]="backupBusy()" (click)="takeBackup()">
+                    <lucide-icon [img]="icons.Download" [size]="15"></lucide-icon>
+                    <span>{{ backupBusy() ? 'Preparing…' : 'Take backup' }}</span>
+                  </button>
+                </div>
+                <div class="backup__card">
+                  <strong>Import backup</strong>
+                  <p>Fills this database from a backup CSV. Best used on a new installation; records that already exist are skipped, nothing is overwritten or deleted.</p>
+                  <label class="stitch-btn stitch-btn--secondary backup__file" [class.backup__file--off]="importBusy()">
+                    <input type="file" accept=".csv,text/csv" (change)="onBackupFileChosen($event)" [disabled]="importBusy()" hidden />
+                    <lucide-icon [img]="icons.Upload" [size]="15"></lucide-icon>
+                    <span>Choose backup file…</span>
+                  </label>
+                </div>
+              </div>
+
+              @if (importError()) {
+                <p class="adduser__error" role="alert">{{ importError() }}</p>
+              }
+              @if (importResult(); as r) {
+                <div class="backup__result">
+                  <strong>Import finished: {{ r.totalImported }} added, {{ r.totalSkipped }} already present</strong>
+                  <table class="audit-table backup__table">
+                    <thead><tr><th>Data</th><th class="backup__num">Added</th><th class="backup__num">Already present</th></tr></thead>
+                    <tbody>
+                      @for (t of r.tables; track t.table) {
+                        <tr><td>{{ tableLabel(t.table) }}</td><td class="backup__num">{{ t.imported }}</td><td class="backup__num">{{ t.skipped }}</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          }
         </div>
       } @else if (activeTab() === 'audit') {
         <div class="stitch-card settings-panel">
@@ -151,6 +197,9 @@
                 <option value="Manual exit">Manual exit</option>
                 <option value="Camera change">Camera change</option>
                 <option value="Setting change">Setting change</option>
+                <option value="User change">User change</option>
+                <option value="Backup">Backup</option>
+                <option value="Restore">Restore</option>
                 <option value="Gate change">Gate change</option>
                 <option value="Unrecognized plate">Unrecognized plate</option>
                 <option value="Export">Export</option>
@@ -294,7 +343,7 @@
       </div>
       <div class="modal-body">
         <p class="confirm-text">
-          These changes affect how vehicles are recognized and marked Long stay. Save changes?
+          These changes affect how vehicles are recognized. Save changes?
         </p>
         <div class="confirm-actions">
           <button type="button" class="stitch-btn stitch-btn--secondary" (click)="showSaveConfirm.set(false)">
@@ -415,6 +464,32 @@
           <button type="button" class="stitch-btn stitch-btn--secondary" (click)="deleteTarget.set(null)">Cancel</button>
           <button type="button" class="stitch-btn stitch-btn--danger" [disabled]="deleteBusy()" (click)="confirmDeleteUser()">
             {{ deleteBusy() ? 'Deleting…' : 'Delete user' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Import backup confirmation (Admin only) -->
+@if (importFile(); as f) {
+  <div class="modal-backdrop" (click)="cancelImport()">
+    <div class="modal-panel modal-panel--sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Import backup</h3>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text">
+          Import <strong>{{ f.name }}</strong> ({{ formatBytes(f.size) }}) into this database? Records that already exist are skipped.
+          If anything is wrong with the file, nothing is imported.
+        </p>
+        @if (importBusy()) {
+          <p class="backup__busy"><span class="backup__spinner"></span> Importing… keep this page open, large backups with photos can take several minutes.</p>
+        }
+        <div class="confirm-actions">
+          <button type="button" class="stitch-btn stitch-btn--secondary" [disabled]="importBusy()" (click)="cancelImport()">Cancel</button>
+          <button type="button" class="stitch-btn stitch-btn--primary" [disabled]="importBusy()" (click)="confirmImport()">
+            {{ importBusy() ? 'Importing…' : 'Import' }}
           </button>
         </div>
       </div>

@@ -163,7 +163,7 @@ public class SettingsController(AppDbContext db, ISettingsService settingsSvc, I
         var s = await db.SystemSettings.FirstOrDefaultAsync(ct);
         if (s is null) { s = new SystemSettings(); db.SystemSettings.Add(s); }
         s.OcrConfidenceThreshold = req.OcrConfidenceThreshold; s.RepeatWindowSeconds = req.RepeatWindowSeconds;
-        s.LongStayHours = req.LongStayHours; s.PhotoRetentionDays = req.PhotoRetentionDays; s.TimeFormat = req.TimeFormat;
+        s.PhotoRetentionDays = req.PhotoRetentionDays; s.TimeFormat = req.TimeFormat;
         audit.Add("Setting change", "Saved system settings", "System Settings");
         await db.SaveChangesAsync(ct);
         return s.ToDto();

@@ -19,13 +19,11 @@ import {
   Power,
   Search,
   Table2,
-  Upload,
 } from 'lucide-angular';
-import { CalendarDay, DayEvents, HistoryAnalytics, HistoryQuery, ImportResult, ImportRow, ScanLog } from '../../models';
+import { CalendarDay, DayEvents, HistoryAnalytics, HistoryQuery, ScanLog } from '../../models';
 import { AnprApiService } from '../../services/anpr-api.service';
 import { AuthService } from '../../services/auth.service';
 import { AppStore, apiErrorMessage } from '../../services/app-store.service';
-import { parseCsv } from '../../shared/csv';
 import { istDateKey } from '../../shared/ist';
 import { IstDateTimePipe, IstTimePipe, MinutesPipe } from '../../shared/ist.pipes';
 import { SecureSrcDirective } from '../../shared/secure-src.directive';
@@ -38,7 +36,7 @@ type SortKey = NonNullable<HistoryQuery['sortBy']>;
 type DatePreset = 'all' | 'today' | 'month' | 'lastMonth';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const BAND_COLORS: Record<string, string> = { quick: '#10B981', half: '#3B82F6', full: '#2563EB', long: '#D97706' };
+const BAND_COLORS: Record<string, string> = { quick: '#10B981', half: '#3B82F6', full: '#2563EB' };
 const PAGE_SIZE = 25;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -55,14 +53,6 @@ function hourLabel(h: number): string {
 }
 
 /** Pulls the value of a column (by header text) out of a CSV row. */
-function colIndex(header: string[], ...names: string[]): number {
-  const norm = header.map((h) => h.trim().toLowerCase());
-  for (const n of names) {
-    const i = norm.findIndex((h) => h === n.toLowerCase());
-    if (i >= 0) return i;
-  }
-  return -1;
-}
 
 @Component({
   selector: 'app-access-logs',
@@ -103,7 +93,6 @@ export class AccessLogsComponent implements OnInit, OnDestroy {
   readonly viewMode = signal<'table' | 'calendar'>('table');
   readonly showVisualise = signal<boolean>(false);
   readonly showExportModal = signal<boolean>(false);
-  readonly showImportModal = signal<boolean>(false);
   readonly selectedRecord = signal<ScanLog | null>(null);
   readonly editingRecord = signal<ScanLog | null>(null);
   readonly deleteConfirmRecord = signal<ScanLog | null>(null);
@@ -151,12 +140,8 @@ export class AccessLogsComponent implements OnInit, OnDestroy {
   readonly dayData = signal<DayEvents | null>(null);
   readonly dayLoading = signal<boolean>(false);
 
-  // ---- import
-  readonly importedPreview = signal<ImportRow[]>([]);
-  readonly importedFileName = signal<string>('');
-  readonly importResult = signal<ImportResult | null>(null);
 
-  readonly icons = { ArrowDownLeft, ArrowUpRight, BarChart3, Calendar, Car, ChevronLeft, ChevronRight, Download, Power, Search, Table2, Upload };
+  readonly icons = { ArrowDownLeft, ArrowUpRight, BarChart3, Calendar, Car, ChevronLeft, ChevronRight, Download, Power, Search, Table2 };
 
   /** labels of the date preset buttons, from the real current date */
   readonly presetLabels = computed(() => {
@@ -426,85 +411,6 @@ export class AccessLogsComponent implements OnInit, OnDestroy {
     const key = this.selectedDayKey();
     if (!key) return;
     this.download({ from: key, to: key, search: this.calSearch() || undefined }, `gate_log_${key}.csv`);
-  }
-
-  // ---- import (parse in the browser, the server validates and stores)
-  onCsvFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    this.importResult.set(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const parsed = this.rowsFromCsv(String(reader.result || ''));
-      this.importedPreview.set(parsed);
-      this.importedFileName.set(file.name);
-      if (!parsed.length) this.store.showToast('CSV file had no readable data rows.');
-    };
-    reader.readAsText(file);
-    input.value = '';
-  }
-
-  private rowsFromCsv(text: string): ImportRow[] {
-    const rows = parseCsv(text);
-    if (rows.length < 2) return [];
-    const h = rows[0];
-    const idx = {
-      plate: colIndex(h, 'Vehicle number'),
-      entered: colIndex(h, 'Entered at (IST)', 'Entered at'),
-      left: colIndex(h, 'Left at (IST)', 'Left at'),
-      entryGate: colIndex(h, 'Entry gate'),
-      exitGate: colIndex(h, 'Exit gate'),
-      status: colIndex(h, 'Status'),
-      notes: colIndex(h, 'Notes'),
-    };
-    if (idx.plate < 0) return [];
-    const val = (r: string[], i: number): string | null => {
-      if (i < 0) return null;
-      const v = (r[i] ?? '').trim();
-      return v === '' || v === '-' || v === '—' ? null : v;
-    };
-    const out: ImportRow[] = [];
-    for (const r of rows.slice(1)) {
-      const plate = val(r, idx.plate);
-      if (!plate) continue;
-      const left = val(r, idx.left);
-      out.push({
-        vehicleNumber: plate,
-        enteredAt: val(r, idx.entered),
-        leftAt: left && left.toLowerCase() === 'still inside' ? null : left,
-        entryGate: val(r, idx.entryGate),
-        exitGate: val(r, idx.exitGate),
-        status: val(r, idx.status),
-        notes: val(r, idx.notes),
-      });
-    }
-    return out;
-  }
-
-  closeImport(): void {
-    this.showImportModal.set(false);
-    this.importedPreview.set([]);
-    this.importedFileName.set('');
-    this.importResult.set(null);
-  }
-
-  commitCsvImport(): void {
-    if (!this.auth.isAdmin() || this.busy()) return;
-    const rows = this.importedPreview();
-    if (!rows.length) return;
-    this.busy.set(true);
-    this.api.importHistory(rows).subscribe({
-      next: (res) => {
-        this.busy.set(false);
-        this.importResult.set(res);
-        this.importedPreview.set([]);
-        this.importedFileName.set('');
-        this.store.showToast(`Imported ${res.imported} record(s), skipped ${res.skipped}`);
-        this.refreshAfterChange();
-      },
-      error: (err) => { this.busy.set(false); this.store.showError(err); },
-    });
   }
 
   // ---- edit / delete
