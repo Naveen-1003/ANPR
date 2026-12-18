@@ -20,30 +20,6 @@
         </div>
       </a>
     </div>
-
-    @if (auth.isAdmin()) {
-      <div class="navbar__search">
-        <lucide-icon [img]="icons.Search" [size]="15" class="navbar__search-icon"></lucide-icon>
-        <input
-          type="text"
-          [(ngModel)]="searchInput"
-          (keydown.enter)="onSearchSubmit()"
-          placeholder="Search vehicle number…"
-          aria-label="Search vehicle number"
-          class="navbar__search-input"
-        />
-        @if (searchInput) {
-          <button
-            type="button"
-            class="navbar__search-clear"
-            (click)="searchInput = ''; onSearchSubmit()"
-            aria-label="Clear search"
-          >
-            ✕
-          </button>
-        }
-      </div>
-    }
   </div>
 
   <div class="navbar__right">

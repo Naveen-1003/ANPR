@@ -3,7 +3,7 @@
     <div>
       <h1 class="settings-page__title">Settings &amp; Administration</h1>
       <p class="settings-page__subtitle">
-        Manage system recognition rules, long-stay limits, fixed IST timezone, and view the activity log.
+        Manage system recognition rules and view the activity log.
       </p>
     </div>
 
@@ -95,78 +95,6 @@
                   Restore default
                 </button>
               }
-            </div>
-
-            <!-- Long Stay -->
-            <div class="rule-card">
-              <div class="rule-card__main">
-                <label for="sysLongStayInput">Long stay limit (hours)</label>
-                <p>Time inside after which a vehicle is marked Long stay (default 10 hours).</p>
-                <input
-                  id="sysLongStayInput"
-                  type="number"
-                  min="1"
-                  max="72"
-                  [disabled]="!auth.isAdmin()"
-                  [(ngModel)]="longStayHours"
-                  class="stitch-input rule-card__input"
-                />
-              </div>
-              @if (auth.isAdmin()) {
-                <button type="button" class="rule-card__restore" (click)="restoreField('longStayHours')">
-                  Restore default
-                </button>
-              }
-            </div>
-
-            <!-- Photos Retention -->
-            <div class="rule-card">
-              <div class="rule-card__main">
-                <label for="sysPhotoInput">Photos retention (days)</label>
-                <p>Keep captured vehicle number photos for this many days before cleanup (default 90).</p>
-                <input
-                  id="sysPhotoInput"
-                  type="number"
-                  min="7"
-                  max="365"
-                  [disabled]="!auth.isAdmin()"
-                  [(ngModel)]="photoRetention"
-                  class="stitch-input rule-card__input"
-                />
-              </div>
-              @if (auth.isAdmin()) {
-                <button type="button" class="rule-card__restore" (click)="restoreField('photoRetention')">
-                  Restore default
-                </button>
-              }
-            </div>
-
-            <!-- Time Display & Fixed IST -->
-            <div class="rule-two-col">
-              <div class="rule-card rule-card--col">
-                <label for="sysTimeFormat">Time display</label>
-                <p>Choose 12-hour or 24-hour clock format across tables.</p>
-                <select
-                  id="sysTimeFormat"
-                  [disabled]="!auth.isAdmin()"
-                  [(ngModel)]="timeFormat"
-                  class="stitch-input"
-                >
-                  <option value="12-hour">12-hour (e.g. 02:25 PM)</option>
-                  <option value="24-hour">24-hour (e.g. 14:25)</option>
-                </select>
-              </div>
-
-              <div class="rule-card rule-card--col rule-card--fixed">
-                <label>Time zone (Fixed)</label>
-                <p>All records use Indian Standard Time and cannot be changed.</p>
-                <input
-                  type="text"
-                  value="India Standard Time (IST, UTC+05:30)"
-                  disabled
-                  class="stitch-input"
-                />
-              </div>
             </div>
           </div>
         </div>

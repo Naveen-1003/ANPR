@@ -108,14 +108,10 @@ export class SettingsComponent {
   setAuditDate(v: string): void { this.auditDateFilter.set(v); this.auditPage.set(1); }
   goAuditPage(p: number): void { this.auditPage.set(Math.min(this.auditTotalPages, Math.max(1, p))); }
 
-  restoreField(
-    field: 'ocrConfidence' | 'repeatWindow' | 'longStayHours' | 'photoRetention'
-  ): void {
+  restoreField(field: 'ocrConfidence' | 'repeatWindow'): void {
     if (!this.auth.isAdmin()) return;
     if (field === 'ocrConfidence') this.ocrConfidence = 80;
     if (field === 'repeatWindow') this.repeatWindow = 30;
-    if (field === 'longStayHours') this.longStayHours = 10;
-    if (field === 'photoRetention') this.photoRetention = 90;
     this.store.showToast('Restored default value');
   }
 
